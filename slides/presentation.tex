@@ -1,0 +1,86 @@
+\documentclass{beamer}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\renewcommand{\tablename}{Tableau}
+\usepackage{booktabs}
+
+\usetheme{Madrid}
+\usecolortheme{default}
+
+\title[DevSecOps Pentesting]{Sujet 9 : DevSecOps Penetration Testing}
+\subtitle{Audit avancé d'une infrastructure CI/CD}
+\author{Laboratoire DevSecOps}
+\date{\today}
+
+\begin{document}
+
+\frame{\titlepage}
+
+\begin{frame}{Problématique \& Objectifs}
+    \textbf{Problématique :} Comment identifier et évaluer les vulnérabilités d'une infrastructure DevOps (pipelines CI/CD, secrets, supply chain) ?
+    \vspace{0.5cm}
+    \begin{itemize}
+        \item Déployer un laboratoire CI/CD reproductible sous Docker.
+        \item Auditer secrets, code source (SAST), dépendances et images (SCA).
+        \item Vérifier 4 scénarios contrôlés d'abus de pipeline.
+        \item Intégrer des \textit{Quality Gates} DevSecOps et mesurer l'amélioration Avant/Après.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Architecture du Laboratoire}
+    \begin{itemize}
+        \item \textbf{Gitea (:3000)} : dépôt \texttt{flask-shop} (branches \texttt{main} vulnérable et \texttt{hardened}).
+        \item \textbf{Jenkins (:8080)} : configuré via JCasC (profils \texttt{vulnerable} vs \texttt{hardened}).
+        \item \textbf{Docker Registry (:5000)} : stockage local des images construites.
+        \item \textbf{App cible (Flask)} : API Python avec vulnérabilités volontaires puis corrigées.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Outils d'Audit Utilisés}
+    \begin{enumerate}
+        \item \textbf{Gitleaks} : détection de secrets dans le code et l'historique Git.
+        \item \textbf{Semgrep} : analyse statique SAST (règles \texttt{p/python} et \texttt{p/flask}).
+        \item \textbf{Trivy} : détection des CVEs sur les dépendances (\texttt{trivy fs}) et images Docker (\texttt{trivy image}).
+        \item \textbf{Audit RBAC / Posture} : vérification des endpoints Jenkins, montage \texttt{docker.sock} et authentification Registry.
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}{4 Scénarios Contrôlés (Avant Durcissement)}
+    \begin{itemize}
+        \item \textbf{1. Fuite de secrets} : fichier \texttt{.env.bak} exposé dans Git.
+        \item \textbf{2. Abus RBAC} : \texttt{dev-user} accède à la Jenkins Script Console (\texttt{loggedInUsersCanDoAnything}).
+        \item \textbf{3. Isolation brisée} : \texttt{/var/run/docker.sock} monté dans Jenkins en \texttt{root}.
+        \item \textbf{4. Registry ouvert} : accès anonyme \texttt{HTTP 200} sur le Registry local.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Mesures de Durcissement DevSecOps}
+    \begin{itemize}
+        \item \textbf{RBAC} : matrice \texttt{projectMatrix} moindre privilège (Script Console $\rightarrow$ HTTP 403).
+        \item \textbf{Conteneur Jenkins} : non-root (\texttt{1000:1000}), \texttt{cap\_drop: ALL}, sans \texttt{docker.sock}.
+        \item \textbf{Registry} : authentification \texttt{htpasswd} obligatoire (anonyme $\rightarrow$ HTTP 401).
+        \item \textbf{App \& Image} : SQL paramétré, \texttt{shell=False}, \texttt{python:3.12-slim} non-root.
+        \item \textbf{Pipeline} : 3 Quality Gates bloquantes (Gitleaks, Semgrep, Trivy).
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Résultats Avant / Après}
+    \begin{itemize}
+        \item \textbf{Secrets exposés (Gitleaks)} : éliminés (0 secret sur \texttt{hardened}).
+        \item \textbf{Alertes SAST (Semgrep)} : éliminées (SQLi, Command Injection, Debug corrigés).
+        \item \textbf{CVEs (Trivy)} : forte réduction des CVEs critiques/hautes (dépendances \& image).
+        \item \textbf{4 scénarios d'abus} : tous passés de \texttt{VULNERABLE} à \texttt{BLOCKED}.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Conclusion}
+    \begin{itemize}
+        \item Sécuriser la chaîne CI/CD est indispensable pour protéger la production.
+        \item L'automatisation (\textit{Shift-Left Security}) garantit la reproductibilité des contrôles.
+        \item Tout le laboratoire, les preuves et les scripts sont reproductibles via \texttt{Makefile}.
+    \end{itemize}
+    \vspace{0.5cm}
+    \centering \textbf{Merci pour votre attention !}
+\end{frame}
+
+\end{document}

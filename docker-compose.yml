@@ -1,0 +1,120 @@
+services:
+  gitea:
+    image: gitea/gitea:1.22
+    container_name: lab-gitea
+    environment:
+      - USER_UID=1000
+      - USER_GID=1000
+      - GITEA__security__INSTALL_LOCK=true
+      - GITEA__server__ROOT_URL=http://localhost:3030/
+      - GITEA__server__HTTP_PORT=3000
+      - GITEA__service__DISABLE_REGISTRATION=false
+      - GITEA__webhook__ALLOWED_HOST_LIST=jenkins,jenkins-vuln,jenkins-hardened,localhost,127.0.0.1
+    ports:
+      - "3030:3000"
+    volumes:
+      - gitea-data:/data
+    networks:
+      - devsecops-net
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:3000/api/v1/version"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # ---------------- VULNERABLE PROFILE ----------------
+  jenkins-vuln:
+    build:
+      context: ./infra/jenkins
+    container_name: lab-jenkins-vuln
+    profiles: ["vulnerable"]
+    user: root
+    environment:
+      - JAVA_OPTS=-Djenkins.install.runSetupWizard=false -Xmx768m
+      - CASC_JENKINS_CONFIG=/var/jenkins_home/casc.yaml
+    ports:
+      - "8085:8080"
+    volumes:
+      - jenkins-vuln-data:/var/jenkins_home
+      - ./infra/jenkins/init-vulnerable.groovy:/usr/share/jenkins/ref/init.groovy.d/01-init.groovy:ro
+      - /var/run/docker.sock:/var/run/docker.sock
+    networks:
+      devsecops-net:
+        aliases:
+          - jenkins
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/login"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  registry-vuln:
+    image: registry:2
+    container_name: lab-registry-vuln
+    profiles: ["vulnerable"]
+    ports:
+      - "5050:5000"
+    volumes:
+      - registry-vuln-data:/var/lib/registry
+    networks:
+      devsecops-net:
+        aliases:
+          - registry
+
+  # ---------------- HARDENED PROFILE ----------------
+  jenkins-hardened:
+    build:
+      context: ./infra/jenkins
+    container_name: lab-jenkins-hardened
+    profiles: ["hardened"]
+    user: "1000:1000"
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    environment:
+      - JAVA_OPTS=-Djenkins.install.runSetupWizard=false -Xmx768m
+      - CASC_JENKINS_CONFIG=/var/jenkins_home/casc.yaml
+    ports:
+      - "8085:8080"
+    volumes:
+      - jenkins-hardened-data:/var/jenkins_home
+      - ./infra/jenkins/init-hardened.groovy:/usr/share/jenkins/ref/init.groovy.d/01-init.groovy:ro
+    networks:
+      devsecops-net:
+        aliases:
+          - jenkins
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/login"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  registry-hardened:
+    image: registry:2
+    container_name: lab-registry-hardened
+    profiles: ["hardened"]
+    environment:
+      - REGISTRY_AUTH=htpasswd
+      - REGISTRY_AUTH_HTPASSWD_REALM=DevSecOps Registry
+      - REGISTRY_AUTH_HTPASSWD_PATH=/auth/htpasswd
+    ports:
+      - "5050:5000"
+    volumes:
+      - registry-hardened-data:/var/lib/registry
+      - ./infra/registry/auth:/auth:ro
+    networks:
+      devsecops-net:
+        aliases:
+          - registry
+
+networks:
+  devsecops-net:
+    driver: bridge
+
+volumes:
+  gitea-data:
+  jenkins-vuln-data:
+  jenkins-hardened-data:
+  registry-vuln-data:
+  registry-hardened-data:

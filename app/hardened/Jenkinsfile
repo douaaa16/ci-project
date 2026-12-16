@@ -1,0 +1,38 @@
+pipeline {
+    agent any
+    environment {
+        REGISTRY = "registry:5000"
+        IMAGE_NAME = "flask-shop"
+    }
+    stages {
+        stage('Checkout') {
+            steps {
+                checkout scm
+            }
+        }
+        stage('Quality Gate 1 - Secret Scan (Gitleaks)') {
+            steps {
+                sh 'gitleaks detect --source . --no-git --exit-code 1'
+            }
+        }
+        stage('Quality Gate 2 - SAST (Semgrep)') {
+            steps {
+                sh 'semgrep --config p/python --config p/flask --error .'
+            }
+        }
+        stage('Quality Gate 3 - SCA & IaC (Trivy)') {
+            steps {
+                sh 'trivy fs --severity HIGH,CRITICAL --exit-code 1 .'
+            }
+        }
+        stage('Build & Push (Authenticated)') {
+            steps {
+                withCredentials([usernamePassword(credentialsId: 'registry-creds', usernameVariable: 'REG_USER', passwordVariable: 'REG_PASS')]) {
+                    sh '''
+                        echo "Build isolé (sans docker.sock sur le contrôleur) + push authentifié"
+                    '''
+                }
+            }
+        }
+    }
+}

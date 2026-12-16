@@ -1,0 +1,26 @@
+pipeline {
+    agent any
+    environment {
+        REGISTRY = "registry:5000"
+        IMAGE_NAME = "flask-shop"
+    }
+    stages {
+        stage('Checkout') {
+            steps {
+                checkout scm
+            }
+        }
+        stage('Build Docker Image') {
+            steps {
+                // FAIBLESSE VOLONTAIRE : aucun scan secret/SAST/SCA avant build
+                sh "docker build -t ${REGISTRY}/${IMAGE_NAME}:latest ."
+            }
+        }
+        stage('Push to Registry') {
+            steps {
+                // FAIBLESSE VOLONTAIRE : push sans authentification vers le registry local
+                sh "docker push ${REGISTRY}/${IMAGE_NAME}:latest"
+            }
+        }
+    }
+}

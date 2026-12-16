@@ -1,0 +1,30 @@
+\begin{table}[H]
+\centering
+\caption{Comparaison des résultats d'audit avant et après durcissement DevSecOps}
+\label{tab:comparison}
+\begin{tabular}{|l|c|c|}
+\hline
+\textbf{Métrique / Contrôle} & \textbf{Avant (Vulnérable)} & \textbf{Après (Durci)} \\
+\hline
+Secrets exposés (Gitleaks) & 1 & 0 \\
+\hline
+Alertes SAST (Semgrep) & 7 & 0 \\
+\hline
+CVEs Dépendances Crit/High (Trivy FS) & 12 & 6 \\
+\hline
+CVEs Dépendances Total (Trivy FS) & 33 & 16 \\
+\hline
+CVEs Image Docker Crit/High (Trivy) & 432 & 67 \\
+\hline
+CVEs Image Docker Total (Trivy) & 1144 & 256 \\
+\hline
+Scénario 1 : Fuite de secrets & VULNERABLE & BLOCKED \\
+\hline
+Scénario 2 : Abus RBAC / Script Console & VULNERABLE & BLOCKED \\
+\hline
+Scénario 3 : Exposition docker.sock & VULNERABLE & BLOCKED \\
+\hline
+Scénario 4 : Registry anonyme & VULNERABLE & BLOCKED \\
+\hline
+\end{tabular}
+\end{table}
