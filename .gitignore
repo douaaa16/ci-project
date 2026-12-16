@@ -1,0 +1,15 @@
+# Evidence & generated artifacts
+evidence/
+*.aux
+*.log
+*.out
+*.toc
+*.nav
+*.snm
+*.vrb
+*.fls
+*.fdb_latexmk
+__pycache__/
+*.pyc
+.venv/
+infra/registry/auth/htpasswd
