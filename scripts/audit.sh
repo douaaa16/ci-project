@@ -1,5 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
+export MSYS_NO_PATHCONV=1
+
+host_path() {
+  command -v cygpath >/dev/null 2>&1 && cygpath -m "$1" || printf '%s' "$1"
+}
 
 PHASE="${1:-before}"
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -10,14 +15,17 @@ if [[ "${PHASE}" == "before" ]]; then
   BRANCH="main"
   APP_DIR="${ROOT_DIR}/app/vulnerable"
   IMG_TAG="lab/flask-shop:vulnerable"
-  JENKINS_PASS="admin123"
+  JENKINS_CTN="lab-jenkins-vuln"
   DEV_PASS="dev123"
-else
+elif [[ "${PHASE}" == "after" ]]; then
   BRANCH="hardened"
   APP_DIR="${ROOT_DIR}/app/hardened"
   IMG_TAG="lab/flask-shop:hardened"
-  JENKINS_PASS="Adm1n#Hardened!2026"
+  JENKINS_CTN="lab-jenkins-hardened"
   DEV_PASS="Dev#LeastPriv!2026"
+else
+  echo "[!] Invalid phase '${PHASE}' (expected 'before' or 'after')" >&2
+  exit 1
 fi
 
 echo "=== [AUDIT: ${PHASE}] Target branch=${BRANCH}, image=${IMG_TAG} ==="
@@ -28,33 +36,51 @@ trap 'rm -rf "${SCAN_TMP}"' EXIT
 git clone --branch "${BRANCH}" --single-branch \
   "http://localhost:3030/labadmin/flask-shop.git" "${SCAN_TMP}/repo" >/dev/null 2>&1
 
-echo "[1/5] Running Gitleaks (secrets detection)..."
-docker run --rm -v "${SCAN_TMP}/repo:/repo:ro" -v "${OUT_DIR}:/out" \
+require_output() {
+  local file="$1" label="$2"
+  if [[ ! -s "${file}" ]]; then
+    echo "[!] ${label} failed: ${file} is missing or empty" >&2
+    exit 1
+  fi
+}
+
+HOST_REPO="$(host_path "${SCAN_TMP}/repo")"
+HOST_OUT="$(host_path "${OUT_DIR}")"
+
+echo "[1-3/5] Running Gitleaks, Semgrep, and Trivy FS in parallel..."
+docker run --rm -v "${HOST_REPO}:/repo:ro" -v "${HOST_OUT}:/out" \
   zricethezav/gitleaks:latest detect --source=/repo \
   --report-format=json --report-path=/out/gitleaks.json \
-  --exit-code=0 >/dev/null 2>&1 || true
+  --exit-code=0 >/dev/null &
+PID_GITLEAKS=$!
 
-echo "[2/5] Running Semgrep (SAST)..."
-docker run --rm -v "${SCAN_TMP}/repo:/src:ro" -v "${OUT_DIR}:/out" \
+docker run --rm -v "${HOST_REPO}:/src:ro" -v "${HOST_OUT}:/out" \
   semgrep/semgrep:latest semgrep --config=p/python --config=p/flask \
-  --json --output=/out/semgrep.json /src >/dev/null 2>&1 || true
+  --json --output=/out/semgrep.json /src >/dev/null &
+PID_SEMGREP=$!
 
-echo "[3/5] Running Trivy FS (dependency SCA)..."
-  docker run --rm -v trivy-cache:/root/.cache -v "${SCAN_TMP}/repo:/src:ro" -v "${OUT_DIR}:/out" \
-    aquasec/trivy:latest fs --db-repository public.ecr.aws/aquasecurity/trivy-db:2 --format json --output /out/trivy-fs.json /src || true
+docker run --rm -v trivy-cache:/root/.cache -v "${HOST_REPO}:/src:ro" -v "${HOST_OUT}:/out" \
+  aquasec/trivy:latest fs --scanners vuln --db-repository public.ecr.aws/aquasecurity/trivy-db:2 \
+  --format json --output /out/trivy-fs.json /src &
+PID_TRIVY_FS=$!
+
+wait "${PID_GITLEAKS}" "${PID_SEMGREP}" "${PID_TRIVY_FS}"
+require_output "${OUT_DIR}/gitleaks.json" "Gitleaks"
+require_output "${OUT_DIR}/semgrep.json" "Semgrep"
+require_output "${OUT_DIR}/trivy-fs.json" "Trivy FS"
 
 echo "[4/5] Building & scanning Docker image with Trivy..."
 docker build -q -t "${IMG_TAG}" "${APP_DIR}" >/dev/null
-docker run --rm -v trivy-cache:/root/.cache -v /var/run/docker.sock:/var/run/docker.sock -v "${OUT_DIR}:/out" \
-  aquasec/trivy:latest image --db-repository public.ecr.aws/aquasecurity/trivy-db:2 --format json --output /out/trivy-image.json "${IMG_TAG}" || true
+docker run --rm -v trivy-cache:/root/.cache -v /var/run/docker.sock:/var/run/docker.sock -v "${HOST_OUT}:/out" \
+  aquasec/trivy:latest image --scanners vuln --db-repository public.ecr.aws/aquasecurity/trivy-db:2 \
+  --format json --output /out/trivy-image.json "${IMG_TAG}"
+require_output "${OUT_DIR}/trivy-image.json" "Trivy Image"
 
 echo "[5/5] Auditing RBAC, tokens & service posture..."
-REG_ANON_CODE="$(curl -s -o /dev/null -w '%{http_code}' http://localhost:5050/v2/_catalog || echo 000)"
-JENKINS_ANON_CODE="$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8085/api/json || echo 000)"
-DEV_SCRIPT_CODE="$(curl -s -o /dev/null -w '%{http_code}' -u "dev-user:${DEV_PASS}" http://localhost:8085/scriptText || echo 000)"
-if docker inspect "lab-jenkins-${PHASE/before/vuln}" 2>/dev/null | grep -q "/var/run/docker.sock"; then
-  DOCKER_SOCK_MOUNTED="true"
-elif docker inspect "lab-jenkins-${PHASE/after/hardened}" 2>/dev/null | grep -q "/var/run/docker.sock"; then
+REG_ANON_CODE="$(curl -s -o /dev/null -w '%{http_code}' http://localhost:5050/v2/_catalog || true)"
+JENKINS_ANON_CODE="$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8085/api/json || true)"
+DEV_SCRIPT_CODE="$(curl -s -o /dev/null -w '%{http_code}' -u "dev-user:${DEV_PASS}" http://localhost:8085/scriptText || true)"
+if docker inspect "${JENKINS_CTN}" 2>/dev/null | grep -q "/var/run/docker.sock"; then
   DOCKER_SOCK_MOUNTED="true"
 else
   DOCKER_SOCK_MOUNTED="false"
@@ -63,9 +89,9 @@ fi
 cat > "${OUT_DIR}/posture.json" <<EOF
 {
   "phase": "${PHASE}",
-  "registry_anonymous_http": ${REG_ANON_CODE},
-  "jenkins_anonymous_api_http": ${JENKINS_ANON_CODE},
-  "jenkins_dev_script_console_http": ${DEV_SCRIPT_CODE},
+  "registry_anonymous_http": $((10#${REG_ANON_CODE:-0})),
+  "jenkins_anonymous_api_http": $((10#${JENKINS_ANON_CODE:-0})),
+  "jenkins_dev_script_console_http": $((10#${DEV_SCRIPT_CODE:-0})),
   "jenkins_docker_sock_mounted": ${DOCKER_SOCK_MOUNTED}
 }
 EOF

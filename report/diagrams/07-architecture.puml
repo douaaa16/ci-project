@@ -1,0 +1,41 @@
+@startuml
+skinparam dpi 150
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontName SansSerif
+skinparam shadowing false
+skinparam node {
+  BackgroundColor #F4F6F9
+  BorderColor #1B365D
+}
+skinparam package {
+  BorderColor #006837
+}
+
+actor "Auditeur / Jury" as User
+
+package "Hôte Docker (Linux / Windows)" {
+  node "Dashboard Web\nPython stdlib\nhttp://127.0.0.1:8090" as Dash #FFF8E7
+  folder "evidence/\n(before/ & after/ JSON)" as Evid
+
+  package "Réseau Docker : devsecops-net (bridge)" {
+    node "lab-gitea\ngitea/gitea:1.22\nPort 3030 -> 3000" as Gitea
+    node "Jenkins\njenkins:lts-jdk17\nPort 8085 -> 8080\n[vuln: root + docker.sock]\n[hardened: 1000:1000 + RBAC]" as Jenkins
+    node "Docker Registry\nregistry:2\nPort 5050 -> 5000\n[vuln: anonyme]\n[hardened: htpasswd]" as Reg
+    node "flask-shop\nPython/Flask + SQLite\nPort 5001\n[vuln: 3.9-buster]\n[hardened: 3.12-slim + Gunicorn]" as App
+  }
+
+  node "Conteneurs Scanners éphémères\nGitleaks | Semgrep | Trivy" as Scanners #EAF5EE
+}
+
+User --> Dash : Navigateur HTTP
+User --> Gitea : :3030
+User --> Jenkins : :8085
+Dash --> Evid : Lecture JSON
+Dash ..> Gitea : Sonde TCP/HTTP
+Dash ..> Jenkins : Sonde TCP/HTTP
+Dash ..> Reg : Sonde TCP/HTTP
+Gitea --> Jenkins : Dépôt flask-shop
+Jenkins --> Reg : Push images
+Jenkins ..> App : Build & Test
+Scanners --> Evid : Écriture rapports JSON
+@enduml

@@ -1,0 +1,41 @@
+@startuml
+skinparam dpi 150
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontName SansSerif
+skinparam shadowing false
+skinparam activity {
+  BackgroundColor #F4F6F9
+  BorderColor #1B365D
+  DiamondBackgroundColor #EAF5EE
+  DiamondBorderColor #006837
+}
+
+start
+:Démarrer le profil vulnérable\n(make up-vuln && make bootstrap);
+fork
+  :Scanner Gitleaks (secrets);
+fork again
+  :Scanner Semgrep (SAST);
+fork again
+  :Scanner Trivy FS & Image (SCA);
+end fork
+:Exécuter les 4 contrôles de posture\n(make attacks-before);
+:Archiver preuves dans evidence/before/;
+
+:Basculer vers le profil durci\n(make up-hardened);
+if (htpasswd présent ?) then (non)
+  :Générer infra/registry/auth/htpasswd;
+else (oui)
+endif
+:Relancer audit-after et attacks-after;
+:Archiver preuves dans evidence/after/;
+
+:Agréger résultats (make compare);
+if (Tous les scénarios BLOCKED ?) then (oui)
+  :Générer comparison.md & comparison.tex;
+  :Afficher sur le Dashboard (:8090);
+else (non)
+  :Corriger configuration et ré-auditer;
+endif
+stop
+@enduml

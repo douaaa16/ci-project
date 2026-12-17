@@ -1,91 +1,154 @@
-\documentclass[12pt,a4paper]{article}
+\documentclass[12pt,a4paper]{report}
+
 \usepackage[utf8]{inputenc}
 \usepackage[T1]{fontenc}
-\renewcommand{\contentsname}{Table des matières}
-\renewcommand{\tablename}{Tableau}
-\usepackage{geometry}
+% \usepackage{mathptmx} % Decommenter sur TeX Live Full / MiKTeX pour Times New Roman
+\usepackage[a4paper,margin=2.5cm]{geometry}
 \usepackage{graphicx}
-\usepackage{hyperref}
-\usepackage{float}
-\usepackage{booktabs}
 \usepackage{xcolor}
+\usepackage{setspace}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{caption}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{colortbl}
+\usepackage{pgfgantt}
+\usepackage{tikz}
+\usepackage{float}
+\usepackage{enumitem}
 \usepackage{listings}
+\usepackage{xurl}
+\usepackage[hidelinks]{hyperref}
+\urlstyle{tt}
+\DeclareRobustCommand{\code}[1]{\nolinkurl{#1}}
 
-\geometry{margin=2.5cm}
-\hypersetup{
-    colorlinks=true,
-    linkcolor=blue!60!black,
-    urlcolor=blue!70!black
+% Libelles francais sans dependance a texlive-langfrench
+\renewcommand{\contentsname}{Table des matières}
+\renewcommand{\listfigurename}{Liste des figures}
+\renewcommand{\listtablename}{Liste des tableaux}
+\renewcommand{\chaptername}{Chapitre}
+\renewcommand{\figurename}{Figure}
+\renewcommand{\tablename}{Tableau}
+\renewcommand{\bibname}{Bibliographie et Webographie}
+
+% Palette institutionnelle EMSI
+\definecolor{emsigreen}{RGB}{34,140,54}
+\definecolor{darkred}{RGB}{120,28,49}
+\definecolor{emsired}{HTML}{B22222}
+\definecolor{emsiblue}{HTML}{1B365D}
+\definecolor{rowgray}{HTML}{F4F6F9}
+
+\onehalfspacing
+\setlength{\headheight}{15pt}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt}
+\setlength{\emergencystretch}{2em}
+
+% Mise en forme des titres de sections et sous-sections
+\titleformat{\section}{\Large\bfseries\color{emsiblue}}{\thesection}{0.6em}{}
+\titleformat{\subsection}{\large\bfseries\color{emsigreen}}{\thesubsection}{0.6em}{}
+\titleformat{\subsubsection}{\normalsize\bfseries\color{emsiblue}}{\thesubsubsection}{0.6em}{}
+
+% Macro de titre de chapitre EMSI
+\newcommand{\chaptertitle}[2]{%
+  \cleardoublepage
+  \refstepcounter{chapter}%
+  \addcontentsline{toc}{chapter}{#1 : #2}%
+  \markboth{#1 : #2}{}%
+  \thispagestyle{noheader}%
+  \begin{center}
+    {\LARGE\bfseries\color{emsiblue} #1 : #2}\\[4pt]
+    {\color{emsigreen}\rule{5cm}{1.4pt}}
+  \end{center}
+  \vspace{0.8cm}
+}
+
+% Macro de titre de section hors numerotation (Introduction, Tests, Perspectives, Conclusion, etc.)
+\newcommand{\unnumberedchapter}[1]{%
+  \cleardoublepage
+  \phantomsection
+  \addcontentsline{toc}{chapter}{#1}%
+  \markboth{#1}{}%
+  \thispagestyle{noheader}%
+  \begin{center}
+    {\LARGE\bfseries\color{emsiblue} #1}\\[4pt]
+    {\color{emsigreen}\rule{5cm}{1.4pt}}
+  \end{center}
+  \vspace{0.8cm}
+}
+
+\newcommand{\unnumberedsection}[1]{%
+  \phantomsection
+  \section*{#1}%
+  \addcontentsline{toc}{section}{#1}%
+}
+
+% En-tetes et pieds de page
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\itshape Audit et durcissement DevSecOps d'une chaîne CI/CD}
+\fancyhead[R]{\small\leftmark}
+\fancyfoot[C]{\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\fancypagestyle{noheader}{%
+  \fancyhf{}%
+  \fancyfoot[C]{\thepage}%
+  \renewcommand{\headrulewidth}{0pt}%
+}
+
+\captionsetup{
+  font=small,
+  labelfont={bf,color=emsiblue},
+  justification=centering
 }
 
 \lstset{
-    basicstyle=\ttfamily\small,
-    breaklines=true,
-    frame=single,
-    backgroundcolor=\color{gray!8}
+  basicstyle=\ttfamily\footnotesize,
+  breaklines=true,
+  frame=single,
+  backgroundcolor=\color{rowgray},
+  rulecolor=\color{emsiblue}
 }
-
-\title{\textbf{Sujet 9 : DevSecOps Penetration Testing}\\
-\large Audit avancé d'une infrastructure CI/CD}
-\author{Laboratoire DevSecOps — Rapport Technique}
-\date{\today}
 
 \begin{document}
 
-\maketitle
-\tableofcontents
-\newpage
+% 1. Page de garde (sans en-tete ni pied de page)
+\input{sections/00-cover}
 
-\section{Introduction et Problématique}
-Les plateformes DevOps automatisent le développement, la construction et le déploiement continu des applications (CI/CD). Si cette automatisation accélère la livraison logicielle, elle concentre également des privilèges critiques : accès au code source, jetons d'authentification, secrets de production, moteur Docker et registres d'images.
+% 2-9. Pages preliminaires en chiffres romains
+\pagenumbering{roman}
+\input{sections/01-frontmatter}
 
-\textbf{Problématique :} \textit{Comment identifier et évaluer les vulnérabilités d'une infrastructure DevOps afin de maîtriser les risques liés aux pipelines CI/CD, à la gestion des secrets et à la chaîne d'approvisionnement logicielle ?}
+% 10. Introduction Generale (debut de la numerotation arabe)
+\cleardoublepage
+\pagenumbering{arabic}
+\setcounter{page}{1}
+\input{sections/02-introduction}
 
-Ce rapport présente la conception d'un laboratoire Docker reproductible (\textbf{Gitea + Jenkins + Docker Registry local + application Python/Flask}), l'audit de sécurité initial avant durcissement (\textbf{Gitleaks}, \textbf{Semgrep}, \textbf{Trivy}, audit RBAC/jetons), la vérification de quatre scénarios contrôlés de compromission, l'intégration des contrôles DevSecOps dans le pipeline, et la mesure quantitative de l'amélioration après remédiation.
+% 11. Chapitre 1 : Contexte general
+\input{sections/03-chap1-contexte}
 
-\section{Architecture du Laboratoire}
-Le laboratoire est orchestré via \texttt{docker-compose.yml} avec deux profils mutuellement exclusifs : \texttt{vulnerable} (état initial) et \texttt{hardened} (état durci).
+% 12. Chapitre 2 : Analyse et Conception
+\input{sections/04-chap2-conception}
 
-\begin{itemize}
-    \item \textbf{Gitea} (port 3000) : héberge le dépôt \texttt{flask-shop} contenant deux branches : \texttt{main} (application et pipeline vulnérables) et \texttt{hardened} (version corrigée).
-    \item \textbf{Jenkins} (port 8080) : configuré par \textit{Jenkins Configuration as Code} (JCasC) avec deux comptes (\texttt{admin} et \texttt{dev-user}).
-    \item \textbf{Docker Registry local} (port 5000) : stocke les images Docker construites par le pipeline.
-    \item \textbf{Application cible (\texttt{flask-shop})} : API Flask volontairement vulnérable dans la branche \texttt{main} (injection SQL, injection de commande OS, mode debug, dépendances obsolètes et image de base \texttt{python:3.9-buster}).
-\end{itemize}
+% 13. Chapitre 3 : Realisation et Interfaces
+\input{sections/05-chap3-realisation}
 
-\section{Méthodologie d'Audit et Surfaces d'Attaque}
-L'audit couvre quatre axes complémentaires :
-\begin{enumerate}
-    \item \textbf{Détection de secrets (Gitleaks)} : analyse du dépôt et de l'historique Git pour repérer des clés API ou chaînes de connexion exposées.
-    \item \textbf{Analyse statique SAST (Semgrep)} : inspection du code Python/Flask avec les règles \texttt{p/python} et \texttt{p/flask}.
-    \item \textbf{Analyse de la chaîne logicielle SCA \& Conteneurs (Trivy)} : détection des CVEs dans \texttt{requirements.txt} (\texttt{trivy fs}) et dans l'image Docker construite (\texttt{trivy image}).
-    \item \textbf{Audit RBAC, jetons et isolation} : vérification de l'accès anonyme au Registry, des droits de \texttt{dev-user} sur la Jenkins Script Console, et du montage de \texttt{/var/run/docker.sock}.
-\end{enumerate}
+% 14. Tests et Validation
+\input{sections/06-tests}
 
-\section{Scénarios Contrôlés de Compromission (Avant Durcissement)}
-Quatre scénarios contrôlés ont été évalués sur le profil \texttt{vulnerable} :
-\begin{enumerate}
-    \item \textbf{Exfiltration de secrets} : des secrets fictifs sont présents en clair dans le fichier \texttt{.env.bak} de la branche \texttt{main} et détectés immédiatement par Gitleaks.
-    \item \textbf{Abus de permissions RBAC} : la stratégie \texttt{loggedInUsersCanDoAnything} permet au compte \texttt{dev-user} d'accéder à l'endpoint \texttt{/scriptText} (Script Console) et d'exécuter du code Groovy sur le contrôleur Jenkins.
-    \item \textbf{Exposition de \texttt{docker.sock}} : le conteneur \texttt{lab-jenkins-vuln} tourne en \texttt{root} avec \texttt{/var/run/docker.sock} monté, brisant l'isolation entre le pipeline et l'hôte Docker.
-    \item \textbf{Empoisonnement du Registry local} : le Registry accepte les requêtes anonymes (\texttt{HTTP 200} sur \texttt{/v2/\_catalog}), permettant le dépôt d'images non vérifiées.
-\end{enumerate}
+% 15. Perspectives d'amelioration
+\input{sections/07-perspectives}
 
-\section{Durcissement et Intégration DevSecOps}
-Le passage au profil \texttt{hardened} applique les remédiations suivantes :
-\begin{itemize}
-    \item \textbf{Jenkins durci} : matrice RBAC \texttt{projectMatrix} (moindre privilège pour \texttt{dev-user}, accès Script Console refusé en \texttt{HTTP 403}), exécution en utilisateur non-root (\texttt{1000:1000}), \texttt{cap\_drop: ALL}, \texttt{no-new-privileges:true}, et suppression totale du montage \texttt{docker.sock}.
-    \item \textbf{Registry authentifié} : activation de \texttt{htpasswd} bloquant tout accès anonyme (\texttt{HTTP 401}).
-    \item \textbf{Code et conteneur durcis} : requêtes SQL paramétrées, validation IP stricte avec \texttt{shell=False}, suppression des secrets codés en dur, mise à jour des dépendances Python, et migration vers \texttt{python:3.12-slim} avec utilisateur non-root \texttt{appuser} et \texttt{gunicorn}.
-    \item \textbf{Quality Gates CI/CD} : intégration de Gitleaks, Semgrep et Trivy dans le \texttt{Jenkinsfile} de la branche \texttt{hardened} afin de bloquer automatiquement tout build non conforme.
-\end{itemize}
+% 16. Conclusion Generale (strictement 1 page)
+\input{sections/08-conclusion}
 
-\section{Analyse Comparative Avant / Après}
-Les résultats mesurés automatiquement par \texttt{scripts/audit.sh}, \texttt{scripts/checks/run\_checks.sh} et agrégés par \texttt{scripts/compare.py} sont synthétisés dans le Tableau~\ref{tab:comparison}.
+% 17. Bibliographie et Webographie
+\input{sections/09-bibliographie}
 
-\input{tables/comparison.tex}
-
-\section{Conclusion}
-Ce laboratoire démontre qu'une chaîne CI/CD non durcie constitue un vecteur critique de compromission de l'ensemble du cycle de vie applicatif. L'approche DevSecOps — combinant moindre privilège (RBAC), isolation des conteneurs, authentification du registre et contrôles automatisés (Gitleaks, Semgrep, Trivy) — permet de réduire drastiquement la surface d'attaque et d'empêcher la propagation de vulnérabilités en production.
+% 18. Annexes
+\input{sections/10-annexes}
 
 \end{document}

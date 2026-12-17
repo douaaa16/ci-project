@@ -2,28 +2,35 @@
 \centering
 \caption{Comparaison des résultats d'audit avant et après durcissement DevSecOps}
 \label{tab:comparison}
-\begin{tabular}{|l|c|c|}
+\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{|p{7.8cm}|>{\centering\arraybackslash}p{3.2cm}|>{\centering\arraybackslash}p{3.2cm}|}
 \hline
-\textbf{Métrique / Contrôle} & \textbf{Avant (Vulnérable)} & \textbf{Après (Durci)} \\
+\rowcolor{emsiblue}
+\textcolor{white}{\textbf{Métrique / Contrôle}} & \textcolor{white}{\textbf{Avant (Vulnérable)}} & \textcolor{white}{\textbf{Après (Durci)}} \\
 \hline
 Secrets exposés (Gitleaks) & 1 & 0 \\
 \hline
+\rowcolor{rowgray}
 Alertes SAST (Semgrep) & 7 & 0 \\
 \hline
-CVEs Dépendances Crit/High (Trivy FS) & 12 & 6 \\
+CVEs Dépendances Crit/High (Trivy FS) & 12 & 0 \\
 \hline
-CVEs Dépendances Total (Trivy FS) & 33 & 16 \\
+\rowcolor{rowgray}
+CVEs Dépendances Total (Trivy FS) & 33 & 6 \\
 \hline
-CVEs Image Docker Crit/High (Trivy) & 432 & 67 \\
+CVEs Image Docker Crit/High (Trivy) & 432 & 60 \\
 \hline
-CVEs Image Docker Total (Trivy) & 1144 & 256 \\
+\rowcolor{rowgray}
+CVEs Image Docker Total (Trivy) & 1144 & 249 \\
 \hline
 Scénario 1 : Fuite de secrets & VULNERABLE & BLOCKED \\
 \hline
+\rowcolor{rowgray}
 Scénario 2 : Abus RBAC / Script Console & VULNERABLE & BLOCKED \\
 \hline
 Scénario 3 : Exposition docker.sock & VULNERABLE & BLOCKED \\
 \hline
+\rowcolor{rowgray}
 Scénario 4 : Registry anonyme & VULNERABLE & BLOCKED \\
 \hline
 \end{tabular}

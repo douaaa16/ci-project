@@ -1,0 +1,43 @@
+@startuml
+skinparam dpi 150
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontName SansSerif
+skinparam shadowing false
+skinparam sequence {
+  ArrowColor #1B365D
+  ParticipantBorderColor #1B365D
+  ParticipantBackgroundColor #F4F6F9
+  LifeLineBorderColor #888888
+}
+
+actor "Auditeur" as Aud
+participant "audit.sh &\nrun_checks.sh" as Scr
+participant "Scanners\n(Gitleaks/Semgrep/Trivy)" as Scan
+participant "Jenkins\n(vulnérable :8085)" as Jenk
+participant "Registry\n(vulnérable :5050)" as Reg
+
+== Phase 1 : Analyse statique et chaîne logicielle ==
+Aud -> Scr : make audit-before
+Scr -> Scan : Exécution parallèle (Gitleaks, Semgrep, Trivy FS)
+Scan --> Scr : 1 secret, 7 SAST, 12 CVEs Crit/High
+Scr -> Scan : docker build + Trivy Image (python:3.9-buster)
+Scan --> Scr : 432 CVEs Crit/High (1144 total)
+
+== Phase 2 : Vérification des scénarios d'exploitation ==
+Aud -> Scr : make attacks-before
+Scr -> Jenk : POST /scriptText (compte dev-user)
+alt Stratégie permissive (loggedInUsersCanDoAnything)
+  Jenk --> Scr : HTTP 200 (Exécution Groovy autorisée)
+else Stratégie durcie
+  Jenk --> Scr : HTTP 403 (Accès refusé)
+end
+note right of Jenk
+  Le conteneur lab-jenkins-vuln
+  tourne en root avec montage
+  de /var/run/docker.sock.
+end note
+
+Scr -> Reg : GET /v2/_catalog (anonyme)
+Reg --> Scr : HTTP 200 (Accès non authentifié)
+Scr --> Aud : Verdict : 4/4 scénarios VULNERABLE
+@enduml

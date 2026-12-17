@@ -24,14 +24,12 @@ services:
 
   # ---------------- VULNERABLE PROFILE ----------------
   jenkins-vuln:
-    build:
-      context: ./infra/jenkins
+    image: jenkins/jenkins:lts-jdk17
     container_name: lab-jenkins-vuln
     profiles: ["vulnerable"]
     user: root
     environment:
       - JAVA_OPTS=-Djenkins.install.runSetupWizard=false -Xmx768m
-      - CASC_JENKINS_CONFIG=/var/jenkins_home/casc.yaml
     ports:
       - "8085:8080"
     volumes:
@@ -63,8 +61,7 @@ services:
 
   # ---------------- HARDENED PROFILE ----------------
   jenkins-hardened:
-    build:
-      context: ./infra/jenkins
+    image: jenkins/jenkins:lts-jdk17
     container_name: lab-jenkins-hardened
     profiles: ["hardened"]
     user: "1000:1000"
@@ -74,7 +71,6 @@ services:
       - ALL
     environment:
       - JAVA_OPTS=-Djenkins.install.runSetupWizard=false -Xmx768m
-      - CASC_JENKINS_CONFIG=/var/jenkins_home/casc.yaml
     ports:
       - "8085:8080"
     volumes:

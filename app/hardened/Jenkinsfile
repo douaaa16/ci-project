@@ -1,3 +1,6 @@
+// Reference DevSecOps pipeline for a dedicated build agent with gitleaks, semgrep, trivy,
+// and a 'registry-creds' Jenkins credential. In this local lab, the hardened Jenkins controller
+// stays isolated without docker.sock or scanner binaries, and scripts/audit.sh runs these gates.
 pipeline {
     agent any
     environment {

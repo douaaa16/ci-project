@@ -1,0 +1,22 @@
+\unnumberedchapter{Perspectives d'amélioration}
+
+Si le laboratoire livré répond pleinement aux objectifs d'audit et de durcissement fixés dans le cahier des charges, plusieurs axes d'évolution permettraient de le rapprocher encore davantage d'une plateforme industrielle de production.
+
+\unnumberedsection{Chiffrement TLS de bout en bout}
+Dans le cadre local du laboratoire, les échanges entre Gitea, Jenkins, le registre Docker et le navigateur transitent en HTTP sur le réseau de bouclage. L'intégration d'une autorité de certification interne et d'un reverse proxy (Nginx ou Traefik) permettrait d'imposer HTTPS et mTLS sur l'ensemble des services, éliminant tout risque d'interception d'identifiants sur un réseau partagé.
+
+\unnumberedsection{Signature cryptographique des images et génération de SBOM}
+L'authentification \texttt{htpasswd} du registre empêche les dépôts anonymes, mais ne garantit pas l'intégrité cryptographique d'une image jusqu'au déploiement. L'ajout de Cosign (projet Sigstore) pour signer chaque image validée par Jenkins et la génération systématique d'une nomenclature logicielle (SBOM) au format CycloneDX ou SPDX renforceraient la traçabilité complète de la chaîne d'approvisionnement.
+
+\unnumberedsection{Construction sans privilèges et images minimales}
+Afin de supprimer les 60 vulnérabilités système résiduelles héritées de l'image Debian slim tout en permettant la construction d'images depuis un agent Jenkins sans démon Docker, il conviendrait d'intégrer un constructeur rootless tel que Kaniko ou Buildah et de migrer l'exécution finale de \texttt{flask-shop} vers une image distroless dépourvue d'interpréteur shell.
+
+\unnumberedsection{Intégration de tests dynamiques DAST}
+Les analyses actuelles couvrent le code source (SAST), les secrets et les dépendances (SCA). L'ajout d'une étape DAST automatisée dans le pipeline à l'aide d'OWASP ZAP permettrait de sonder l'application \texttt{flask-shop} en cours d'exécution afin de vérifier automatiquement les en-têtes de sécurité HTTP, la gestion des erreurs et la résistance aux injections sur les routes exposées.
+
+\unnumberedsection{Gestion centralisée et dynamique des secrets}
+Bien que les secrets codés en dur aient été retirés du dépôt, les variables d'environnement demeurent statiques au niveau de l'orchestrateur. Le raccordement du laboratoire à un coffre-fort dédié tel que HashiCorp Vault autoriserait la délivrance de jetons éphémères à durée de vie limitée et la rotation automatique des identifiants du registre.
+
+\unnumberedsection{Supervision centralisée et alertes SIEM}
+Enfin, l'exportation des journaux d'authentification de Gitea, des tentatives refusées en \texttt{HTTP 403} sur Jenkins et des rejets \texttt{HTTP 401} du registre vers une pile d'observabilité (ELK ou Wazuh) permettrait de passer d'un audit ponctuel à une détection continue des comportements anormaux sur la chaîne CI/CD.
+\newpage

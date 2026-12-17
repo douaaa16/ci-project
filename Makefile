@@ -1,17 +1,27 @@
-.PHONY: up-vuln up-hardened bootstrap audit-before audit-after attacks-before attacks-after compare pdf clean
+PYTHON ?= python3
+
+.PHONY: up-vuln up-hardened ensure-htpasswd bootstrap audit-before audit-after attacks-before attacks-after compare dashboard test pdf clean
+
+ensure-htpasswd:
+	@if [ ! -s infra/registry/auth/htpasswd ]; then \
+		mkdir -p infra/registry/auth; \
+		docker run --rm --entrypoint htpasswd httpd:2-alpine -Bbn ci-deployer "HardenedReg#2026" > infra/registry/auth/htpasswd; \
+	fi
 
 up-vuln:
 	docker compose --profile hardened down --remove-orphans 2>/dev/null || true
-	docker compose --profile vulnerable up -d --build
+	docker compose --profile vulnerable up -d
 	@echo "[*] Waiting for Jenkins (vulnerable)..."
-	@for i in $$(seq 1 40); do curl -fsS http://localhost:8085/login >/dev/null 2>&1 && break; sleep 3; done
+	@ready=0; for i in $$(seq 1 90); do if curl -fsS http://localhost:8085/login >/dev/null 2>&1; then ready=1; break; fi; sleep 1; done; \
+		if [ "$$ready" -ne 1 ]; then echo "[!] Jenkins (vulnerable) did not start in time" >&2; exit 1; fi
 	@echo "[+] Vulnerable stack is UP (Gitea :3030, Jenkins :8085, Registry :5050)"
 
-up-hardened:
+up-hardened: ensure-htpasswd
 	docker compose --profile vulnerable down --remove-orphans 2>/dev/null || true
-	docker compose --profile hardened up -d --build
+	docker compose --profile hardened up -d
 	@echo "[*] Waiting for Jenkins (hardened)..."
-	@for i in $$(seq 1 40); do curl -fsS http://localhost:8085/login >/dev/null 2>&1 && break; sleep 3; done
+	@ready=0; for i in $$(seq 1 90); do if curl -fsS http://localhost:8085/login >/dev/null 2>&1; then ready=1; break; fi; sleep 1; done; \
+		if [ "$$ready" -ne 1 ]; then echo "[!] Jenkins (hardened) did not start in time" >&2; exit 1; fi
 	@echo "[+] Hardened stack is UP (Gitea :3030, Jenkins :8085, Registry :5050)"
 
 bootstrap:
@@ -30,7 +40,13 @@ attacks-after:
 	bash scripts/checks/run_checks.sh after
 
 compare:
-	python3 -B scripts/compare.py
+	$(PYTHON) -B scripts/compare.py
+
+dashboard:
+	$(PYTHON) -B dashboard/server.py
+
+test:
+	$(PYTHON) -B -m unittest discover -s tests -v
 
 pdf:
 	cd report && pdflatex -interaction=nonstopmode rapport.tex && pdflatex -interaction=nonstopmode rapport.tex

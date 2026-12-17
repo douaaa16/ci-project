@@ -14,12 +14,18 @@ docker run --rm --entrypoint htpasswd httpd:2-alpine -Bbn ci-deployer "HardenedR
   > "${ROOT_DIR}/infra/registry/auth/htpasswd"
 
 echo "[*] Waiting for Gitea to be ready..."
+GITEA_READY=0
 for i in $(seq 1 40); do
   if curl -fsS "${GITEA_URL}/api/v1/version" >/dev/null 2>&1; then
+    GITEA_READY=1
     break
   fi
   sleep 2
 done
+if [[ "${GITEA_READY}" -ne 1 ]]; then
+  echo "[!] Gitea did not become ready at ${GITEA_URL}" >&2
+  exit 1
+fi
 
 echo "[*] Creating Gitea admin user (idempotent)..."
 docker exec -u git lab-gitea gitea admin user create \
@@ -64,7 +70,7 @@ cp -r "${ROOT_DIR}/app/hardened/." .
 git add -A
 git commit -m "sec: hardened flask-shop app and DevSecOps pipeline"
 
-REMOTE_URL="http://${GITEA_ADMIN}:${GITEA_PASS}@localhost:3030/${GITEA_ADMIN}/${REPO_NAME}.git"
+REMOTE_URL="${GITEA_URL/http:\/\//http://${GITEA_ADMIN}:${GITEA_PASS}@}/${GITEA_ADMIN}/${REPO_NAME}.git"
 git remote add origin "${REMOTE_URL}"
 git push -f origin main
 git push -f origin hardened

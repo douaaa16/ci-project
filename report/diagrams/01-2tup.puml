@@ -1,0 +1,34 @@
+@startuml
+skinparam dpi 150
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontName SansSerif
+skinparam shadowing false
+skinparam rectangle {
+  BackgroundColor #F4F6F9
+  BorderColor #1B365D
+  RoundCorner 8
+}
+
+rectangle "Branche Fonctionnelle\n(Analyse des besoins sécurité)" as BF #EBF2F7 {
+  rectangle "1. Capture des besoins\n(Audit CI/CD, 4 scénarios,\ncomparaison Avant/Après)" as BF1
+  rectangle "2. Analyse fonctionnelle\n(Cas d'utilisation, acteurs,\nmodèle d'audit)" as BF2
+  BF1 -down-> BF2
+}
+
+rectangle "Branche Technique\n(Architecture DevSecOps)" as BT #EAF5EE {
+  rectangle "1. Spécification technique\n(Docker Compose, Gitea,\nJenkins, Registry, Scanners)" as BT1
+  rectangle "2. Conception générique\n(Profils vulnerable/hardened,\nGroovy RBAC, Quality Gates)" as BT2
+  BT1 -down-> BT2
+}
+
+rectangle "Phase de Convergence (Réalisation)" as CONV #FFF8E7 {
+  rectangle "3. Conception préliminaire\n(Architecture réseau, scripts\naudit.sh et run_checks.sh)" as C1
+  rectangle "4. Conception détaillée & Codage\n(App Flask, Dockerfiles,\nDashboard Web Python)" as C2
+  rectangle "5. Tests et Recette\n(7 tests unitaires, audits live,\ncomparaison quantifiée)" as C3
+  C1 -down-> C2
+  C2 -down-> C3
+}
+
+BF2 -down-> C1
+BT2 -down-> C1
+@enduml

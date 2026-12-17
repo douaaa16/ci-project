@@ -1,0 +1,74 @@
+@startuml
+skinparam dpi 150
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontName SansSerif
+skinparam shadowing false
+skinparam class {
+  BackgroundColor #F4F6F9
+  BorderColor #1B365D
+  HeaderBackgroundColor #1B365D
+  HeaderFontColor #FFFFFF
+}
+
+class Product {
+  +id : INTEGER <<PK>>
+  +name : TEXT
+  +price : REAL
+  --
+  +search(query : str) : list
+}
+
+class AuditRun {
+  +phase : str <<before|after>>
+  +timestamp : datetime
+  +secretsCount : int
+  +sastCount : int
+  +fsCritHigh : int
+  +imgCritHigh : int
+  --
+  +collect() : dict
+  +compare(other : AuditRun) : Table
+}
+
+class SecretFinding {
+  +ruleId : str
+  +file : str
+  +startLine : int
+  +secretRedacted : str
+}
+
+class SastFinding {
+  +checkId : str
+  +path : str
+  +line : int
+  +severity : str
+  +message : str
+}
+
+class CveFinding {
+  +vulnId : str
+  +pkgName : str
+  +installedVersion : str
+  +fixedVersion : str
+  +severity : str
+  +scope : str <<fs|image>>
+}
+
+class PostureCheck {
+  +registryAnonHttp : int
+  +jenkinsAnonApiHttp : int
+  +jenkinsDevScriptHttp : int
+  +dockerSockMounted : bool
+}
+
+class ScenarioResult {
+  +scenarioId : str
+  +status : str <<VULNERABLE|BLOCKED>>
+}
+
+AuditRun "1" *-- "0..*" SecretFinding : détecte >
+AuditRun "1" *-- "0..*" SastFinding : remonte >
+AuditRun "1" *-- "0..*" CveFinding : recense >
+AuditRun "1" *-- "1" PostureCheck : évalue >
+AuditRun "1" *-- "4" ScenarioResult : valide >
+@enduml

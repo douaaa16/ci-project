@@ -1,4 +1,5 @@
 import jenkins.model.*
+import hudson.model.Item
 import hudson.security.*
 import org.springframework.security.core.Authentication
 
@@ -10,13 +11,22 @@ realm.createAccount("admin", "Adm1n#Hardened!2026")
 realm.createAccount("dev-user", "Dev#LeastPriv!2026")
 instance.setSecurityRealm(realm)
 
-// DURCISSEMENT : moindre privilège (pas d'accès anonyme, dev-user n'a pas accès à Script Console)
-def strategy = new AuthorizationStrategy() {
+// Save an XStream-safe strategy first so Jenkins.<init> can persist config.xml without plugins.
+def bootStrategy = new FullControlOnceLoggedInAuthorizationStrategy()
+bootStrategy.setAllowAnonymousRead(false)
+instance.setAuthorizationStrategy(bootStrategy)
+instance.save()
+
+// DURCISSEMENT : moindre privilège appliqué en mémoire après le save() initial de Jenkins
+def rbacStrategy = new AuthorizationStrategy() {
     @Override
     ACL getRootACL() {
         return new ACL() {
             @Override
             boolean hasPermission2(Authentication a, Permission permission) {
+                if (a == ACL.SYSTEM2) {
+                    return true
+                }
                 if (a == null || a.getName() == "anonymous") {
                     return false
                 }
@@ -24,7 +34,7 @@ def strategy = new AuthorizationStrategy() {
                     return true
                 }
                 if (a.getName() == "dev-user") {
-                    return permission == Jenkins.READ
+                    return permission in [Jenkins.READ, Item.READ, Item.BUILD, Item.WORKSPACE]
                 }
                 return false
             }
@@ -35,5 +45,11 @@ def strategy = new AuthorizationStrategy() {
         return Collections.emptyList()
     }
 }
-instance.setAuthorizationStrategy(strategy)
-instance.save()
+
+Thread.start {
+    while (instance.getInitLevel() != hudson.init.InitMilestone.COMPLETED) {
+        sleep(200)
+    }
+    sleep(2000)
+    instance.setAuthorizationStrategy(rbacStrategy)
+}

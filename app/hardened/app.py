@@ -1,14 +1,15 @@
 import ipaddress
 import os
+import socket
 import sqlite3
-import subprocess
+import tempfile
 from flask import Flask, request, jsonify
 
 app = Flask(__name__)
 
 # DURCISSEMENT : secret lu depuis l'environnement, jamais codé en dur
 APP_CONFIG_SECRET = os.environ.get("APP_CONFIG_SECRET", "")
-DB_PATH = os.environ.get("DB_PATH", "/tmp/shop.db")
+DB_PATH = os.environ.get("DB_PATH", os.path.join(tempfile.gettempdir(), "shop.db"))
 
 
 def init_db():
@@ -17,11 +18,14 @@ def init_db():
     cur.execute(
         "CREATE TABLE IF NOT EXISTS products (id INTEGER PRIMARY KEY, name TEXT, price REAL)"
     )
-    cur.execute("DELETE FROM products")
-    cur.execute("INSERT INTO products (name, price) VALUES (?, ?)", ("Laptop", 999.99))
-    cur.execute("INSERT INTO products (name, price) VALUES (?, ?)", ("Keyboard", 79.50))
+    if cur.execute("SELECT COUNT(*) FROM products").fetchone()[0] == 0:
+        cur.execute("INSERT INTO products (name, price) VALUES (?, ?)", ("Laptop", 999.99))
+        cur.execute("INSERT INTO products (name, price) VALUES (?, ?)", ("Keyboard", 79.50))
     conn.commit()
     conn.close()
+
+
+init_db()
 
 
 @app.route("/health")
@@ -44,19 +48,21 @@ def search():
 
 @app.route("/ping")
 def ping():
-    # DURCISSEMENT : validation stricte d'adresse IP + shell=False
+    # DURCISSEMENT : validation stricte d'adresse IP + vérification TCP sans sous-processus shell
     host = request.args.get("host", "127.0.0.1")
     try:
         ipaddress.ip_address(host)
     except ValueError:
         return jsonify({"error": "Invalid IP address"}), 400
-    output = subprocess.check_output(
-        ["ping", "-c", "1", host], shell=False, text=True, timeout=5
-    )
-    return jsonify({"output": output})
+    try:
+        with socket.create_connection((host, 5001), timeout=2):
+            return jsonify({"host": host, "reachable": True})
+    except TimeoutError:
+        return jsonify({"host": host, "reachable": False, "error": "Timed out"}), 504
+    except OSError:
+        return jsonify({"host": host, "reachable": False, "error": "Host unreachable"}), 502
 
 
 if __name__ == "__main__":
-    init_db()
     # DURCISSEMENT : debug désactivé, bind contrôlé
     app.run(host="127.0.0.1", port=5001, debug=False)

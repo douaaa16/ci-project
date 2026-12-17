@@ -1,0 +1,38 @@
+@startuml
+skinparam dpi 150
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontName SansSerif
+skinparam shadowing false
+skinparam sequence {
+  ArrowColor #006837
+  ParticipantBorderColor #1B365D
+  ParticipantBackgroundColor #F4F6F9
+  LifeLineBorderColor #888888
+}
+
+actor "Développeur" as Dev
+participant "Gitea\n(:3030)" as Git
+participant "Jenkins Durci\n(RBAC :8085)" as Jenk
+participant "Quality Gates\n(Gitleaks/Semgrep/Trivy)" as Gates
+participant "Registry Auth\n(htpasswd :5050)" as Reg
+
+== Intégration continue sur la branche hardened ==
+Dev -> Git : git push origin hardened
+Git -> Jenk : Déclenchement pipeline (branche hardened)
+Jenk -> Gates : Exécution des contrôles automatisés
+
+alt Tous les seuils de sécurité respectés
+  Gates --> Jenk : 0 secret, 0 SAST, 0 CVE FS Crit/High
+  Jenk -> Reg : Authentification htpasswd + docker push
+  Reg --> Jenk : HTTP 201 Created (Image publiée)
+  Jenk --> Dev : Build SUCCESS
+else Violation d'une règle de sécurité
+  Gates --> Jenk : Échec Quality Gate (exit code != 0)
+  Jenk --> Dev : Build FAILURE (Déploiement bloqué)
+end
+note right of Reg
+  Tout accès anonyme vers
+  /v2/_catalog retourne
+  désormais HTTP 401.
+end note
+@enduml

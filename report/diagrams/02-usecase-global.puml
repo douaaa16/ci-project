@@ -1,0 +1,52 @@
+@startuml
+left to right direction
+skinparam dpi 150
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontName SansSerif
+skinparam shadowing false
+skinparam packageStyle rectangle
+skinparam usecase {
+  BackgroundColor #F4F6F9
+  BorderColor #1B365D
+}
+skinparam actor {
+  BorderColor #006837
+  BackgroundColor #EAF5EE
+}
+
+actor "Auditeur Sécurité" as Aud
+actor "Développeur" as Dev
+actor "Administrateur\nDevSecOps" as Adm
+
+rectangle "Laboratoire DevSecOps CI/CD" {
+  package "Gestion & Infrastructure" {
+    usecase "Déployer profil\nvulnérable / durci" as UC1
+    usecase "Initialiser le dépôt\nGitea (bootstrap)" as UC2
+    usecase "Configurer RBAC Jenkins\net auth Registry" as UC3
+  }
+  package "Développement & Pipeline" {
+    usecase "Pousser du code sur\nmain ou hardened" as UC4
+    usecase "Exécuter le pipeline\nCI/CD et Quality Gates" as UC5
+    usecase "Construire et publier\nl'image Flask" as UC6
+  }
+  package "Audit & Restitution" {
+    usecase "Lancer les scanners\nGitleaks, Semgrep, Trivy" as UC7
+    usecase "Exécuter les 4 scénarios\nde compromission" as UC8
+    usecase "Comparer Avant/Après\net consulter le Dashboard" as UC9
+  }
+}
+
+Adm --> UC1
+Adm --> UC2
+Adm --> UC3
+Adm --> UC9
+
+Dev --> UC4
+Dev --> UC5
+UC5 ..> UC6 : <<include>>
+
+Aud --> UC7
+Aud --> UC8
+Aud --> UC9
+UC7 ..> UC9 : <<extend>>
+@enduml

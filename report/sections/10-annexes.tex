@@ -1,0 +1,15 @@
+\unnumberedchapter{Annexes}
+
+Conformément à la structuration retenue pour ce rapport, cette annexe présente une synthèse concise de chacun des chapitres afin d'offrir au lecteur une vue récapitulative de l'ensemble de la démarche conduite.
+
+\section*{Synthèse du Chapitre 1 : Contexte général}
+Le premier chapitre a posé la problématique de la sécurisation des chaînes CI/CD et justifié la création d'un laboratoire Docker reproductible. Après avoir identifié les quatre surfaces d'attaque critiques d'une usine logicielle non durcie (secrets exposés, abus RBAC Jenkins, montage de \texttt{docker.sock} et registre anonyme), il a défini la solution bimode retenue, la conduite de projet selon la démarche 2TUP, le calendrier de quarante-cinq jours et les choix technologiques ayant guidé l'assemblage de Gitea, Jenkins, Docker Registry, Flask, Gitleaks, Semgrep, Trivy et du tableau de bord web.
+
+\section*{Synthèse du Chapitre 2 : Analyse et Conception}
+Le deuxième chapitre a formalisé les dix besoins fonctionnels et les six exigences non fonctionnelles encadrant la plateforme. Il a ensuite présenté la modélisation UML alignée sur l'implémentation réelle (acteurs, cas d'utilisation global, diagramme de classes intégrant la table SQLite \texttt{products} et les entités d'audit JSON, diagrammes de séquence vulnérable et durci, ainsi que le diagramme d'activité). Enfin, il a décrit la topologie réseau \code{devsecops-net}, le mappage des ports et le modèle de données SQLite et JSON.
+
+\section*{Synthèse du Chapitre 3 : Réalisation et Interfaces}
+Le troisième chapitre a détaillé les remédiations techniques mises en œuvre dans le code Python, le \texttt{Dockerfile} non-root Gunicorn, le script Groovy d'initialisation RBAC de Jenkins et l'authentification \texttt{htpasswd} du registre. Il a ensuite illustré le fonctionnement concret du laboratoire à travers douze écrans réels commentés, couvrant les différentes vues du tableau de bord DevSecOps (y compris le thème sombre et le masquage des secrets), les branches \texttt{main} et \texttt{hardened} de Gitea, le contraste entre l'accès ouvert puis bloqué à la Script Console Jenkins, ainsi que l'API \texttt{flask-shop} durcie.
+
+\section*{Synthèse des Tests, Perspectives et Conclusion}
+La phase de validation a confirmé le passage intégral des sept tests unitaires automatisés ainsi que le basculement des quatre scénarios d'exploitation de \texttt{VULNERABLE} à \texttt{BLOCKED}, accompagné d'une élimination totale des secrets détectés, des alertes SAST et des CVE critiques ou élevées dans les dépendances Python. Les perspectives ont enfin ouvert des pistes d'évolution industrielles telles que le chiffrement TLS, la signature d'images par Cosign, les constructeurs rootless, le DAST et la gestion centralisée des secrets.

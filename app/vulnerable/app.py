@@ -1,13 +1,14 @@
 import os
 import sqlite3
 import subprocess
+import tempfile
 from flask import Flask, request, jsonify
 
 app = Flask(__name__)
 
 # FAIBLESSE VOLONTAIRE : configuration faible et secret par défaut
 APP_CONFIG_SECRET = "flask-shop-weak-dev-secret-2026"
-DB_PATH = "/tmp/shop.db"
+DB_PATH = os.path.join(tempfile.gettempdir(), "shop.db")
 
 
 def init_db():

@@ -6,17 +6,17 @@ ROOT = Path(__file__).resolve().parent.parent
 EVIDENCE = ROOT / "evidence"
 
 
-def load_json(path: Path, default):
+def load_json(path: Path):
     if not path.exists():
-        return default
+        raise SystemExit(f"Missing required evidence file: {path}")
     try:
         return json.loads(path.read_text(encoding="utf-8"))
-    except Exception:
-        return default
+    except json.JSONDecodeError as exc:
+        raise SystemExit(f"Invalid JSON in {path}: {exc}") from exc
 
 
 def count_trivy(path: Path):
-    data = load_json(path, {})
+    data = load_json(path)
     counts = {"CRITICAL": 0, "HIGH": 0, "MEDIUM": 0, "LOW": 0}
     for result in data.get("Results", []) or []:
         for vuln in result.get("Vulnerabilities", []) or []:
@@ -28,11 +28,11 @@ def count_trivy(path: Path):
 
 def collect(phase: str):
     base = EVIDENCE / phase
-    gitleaks = load_json(base / "gitleaks.json", [])
-    semgrep = load_json(base / "semgrep.json", {})
+    gitleaks = load_json(base / "gitleaks.json")
+    semgrep = load_json(base / "semgrep.json")
     trivy_fs = count_trivy(base / "trivy-fs.json")
     trivy_img = count_trivy(base / "trivy-image.json")
-    checks = load_json(base / "checks" / "summary.json", {})
+    checks = load_json(base / "checks" / "summary.json")
 
     return {
         "secrets": len(gitleaks) if isinstance(gitleaks, list) else 0,
@@ -97,13 +97,17 @@ def main():
         r"\centering",
         r"\caption{Comparaison des résultats d'audit avant et après durcissement DevSecOps}",
         r"\label{tab:comparison}",
-        r"\begin{tabular}{|l|c|c|}",
+        r"\renewcommand{\arraystretch}{1.3}",
+        r"\begin{tabular}{|p{7.8cm}|>{\centering\arraybackslash}p{3.2cm}|>{\centering\arraybackslash}p{3.2cm}|}",
         r"\hline",
-        r"\textbf{Métrique / Contrôle} & \textbf{Avant (Vulnérable)} & \textbf{Après (Durci)} \\",
+        r"\rowcolor{emsiblue}",
+        r"\textcolor{white}{\textbf{Métrique / Contrôle}} & \textcolor{white}{\textbf{Avant (Vulnérable)}} & \textcolor{white}{\textbf{Après (Durci)}} \\",
         r"\hline",
     ]
-    for label, b, a in rows:
+    for idx, (label, b, a) in enumerate(rows):
         safe_label = label.replace("_", r"\_")
+        if idx % 2 == 1:
+            tex_lines.append(r"\rowcolor{rowgray}")
         tex_lines.append(f"{safe_label} & {b} & {a} \\\\")
         tex_lines.append(r"\hline")
     tex_lines.extend([r"\end{tabular}", r"\end{table}"])

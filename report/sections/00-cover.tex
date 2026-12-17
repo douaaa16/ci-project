@@ -1,0 +1,47 @@
+\begin{titlepage}
+\thispagestyle{empty}
+    % Positioning logos in top corners and vertical accent bars
+    \begin{tikzpicture}[remember picture, overlay]
+        \draw[line width=8mm, emsigreen]
+            ([xshift=2cm, yshift=-2cm]current page.north west) --
+            ([xshift=2cm, yshift=3cm]current page.south west);
+
+        \draw[line width=8mm, darkred]
+            ([xshift=2cm, yshift=2.8cm]current page.south west) --
+            ([xshift=2cm, yshift=2cm]current page.south west);
+
+        \node[anchor=north east, inner sep=0]
+            at ([xshift=-2cm, yshift=-2cm]current page.north east)
+            {\includegraphics[width=4cm]{images/honoris.png}};
+
+        \node[anchor=north west, inner sep=0]
+            at ([xshift=3cm, yshift=-2cm]current page.north west)
+            {\includegraphics[width=4cm]{images/emsi.png}};
+    \end{tikzpicture}
+
+    % Centering title and info
+    \vspace*{4cm}
+    \begin{center}
+    \centering
+    \vspace*{1cm}
+    {\Large\bfseries Rapport de Projet de Fin d'Année\\[0.3cm]
+    \large 3ème année -- Ingénierie Informatique et Réseaux (IIR)\\}
+    \vspace{0.8cm}
+    {\Huge\bfseries Audit avancé et durcissement d'une infrastructure CI/CD\\}
+    \vspace{0.6cm}
+    {\large Sujet 9 : DevSecOps Penetration Testing\\}
+    \vspace{0.4cm}
+    {\normalsize Année universitaire : 2025--2026\\}
+    \end{center}
+
+    % Positioning "Réalisé par" & "Encadré par" in bottom left with padding
+    \vfill
+    \begin{flushleft}
+        \hspace*{1cm} {\small\bfseries Réalisé par~:} \\
+        \hspace*{1cm} {\small [Prénom Nom 1]} \\
+        \hspace*{1cm} {\small [Prénom Nom 2]} \\[0.4cm]
+        \hspace*{1cm} {\small\bfseries Encadré par~:} \\
+        \hspace*{1cm} {\small [Prénom Nom de l'Encadrant]}
+    \end{flushleft}
+\end{titlepage}
+\newpage

@@ -1,0 +1,227 @@
+\chaptertitle{Chapitre 2}{Analyse et Conception}
+
+\section{Introduction}
+Dans ce deuxième chapitre, nous traduisons les orientations définies précédemment en spécifications fonctionnelles, exigences non fonctionnelles et modèles d'architecture détaillés. Nous présentons d'abord les besoins auxquels la plateforme doit répondre ainsi que les contraintes de sécurité, de reproductibilité et de portabilité imposées par le laboratoire. Nous détaillons ensuite la modélisation UML comprenant la définition des acteurs, le diagramme de cas d'utilisation global, le diagramme de classes aligné sur le code réel, les diagrammes de séquence des phases vulnérable et durcie, ainsi que le diagramme d'activité du cycle complet. Enfin, nous décrivons l'architecture technique conteneurisée ainsi que le modèle de données SQLite et les artefacts JSON.
+
+\section{Besoins fonctionnels}
+Les besoins fonctionnels couvrent le cycle complet d'exploitation du laboratoire, de l'initialisation des services jusqu'à la restitution des écarts de sécurité. Le Tableau~\ref{tab:besoins-fonctionnels} récapitule les dix exigences fonctionnelles principales classées par priorité et par acteur concerné.
+
+\begin{table}[H]
+\centering
+\singlespacing
+\small
+\caption{Spécification des besoins fonctionnels de la plateforme}
+\label{tab:besoins-fonctionnels}
+\renewcommand{\arraystretch}{1.12}
+\begin{tabular}{|p{1.25cm}|>{\raggedright\arraybackslash}p{2.9cm}|>{\raggedright\arraybackslash}p{5.2cm}|p{1.6cm}|>{\raggedright\arraybackslash}p{2.65cm}|}
+\hline
+\rowcolor{emsiblue}
+\textcolor{white}{\textbf{ID}} & \textcolor{white}{\textbf{Besoin}} & \textcolor{white}{\textbf{Description}} & \textcolor{white}{\textbf{Priorité}} & \textcolor{white}{\textbf{Acteur}} \\
+\hline
+BF-01 & Déploiement bimode & Basculer entre les profils \code{vulnerable} et \code{hardened} & Haute & Administrateur \\
+\hline
+\rowcolor{rowgray}
+BF-02 & Amorçage Gitea & Créer le dépôt \code{flask-shop} et ses deux branches & Haute & Administrateur \\
+\hline
+BF-03 & Gestion RBAC Jenkins & Configurer stratégie permissive ou moindre privilège & Haute & Administrateur \\
+\hline
+\rowcolor{rowgray}
+BF-04 & Auth Registry & Protéger le registre par \code{htpasswd} en mode durci & Haute & Administrateur \\
+\hline
+BF-05 & Application cible & Exposer \code{/health}, \code{/search} et \code{/ping} (SQLite) & Haute & Développeur \\
+\hline
+\rowcolor{rowgray}
+BF-06 & Audit automatisé & Exécuter Gitleaks, Semgrep et Trivy (FS et image) & Haute & Auditeur \\
+\hline
+BF-07 & Vérification posture & Tester les 4 scénarios et générer \code{summary.json} & Haute & Auditeur \\
+\hline
+\rowcolor{rowgray}
+BF-08 & Quality Gates CI/CD & Bloquer la publication si un seuil de sécurité échoue & Moyenne & Développeur \\
+\hline
+BF-09 & Comparaison chiffrée & Agréger \code{before}/\code{after} en Markdown et LaTeX & Haute & Auditeur \\
+\hline
+\rowcolor{rowgray}
+BF-10 & Tableau de bord web & Afficher métriques, preuves masquées et services live & Moyenne & Auditeur / Jury \\
+\hline
+\end{tabular}
+\end{table}
+
+\section{Besoins non fonctionnels}
+Au-delà des fonctionnalités attendues, la crédibilité d'un laboratoire de sécurité repose sur des exigences de qualité strictes, résumées dans le Tableau~\ref{tab:besoins-non-fonctionnels}.
+
+\begin{table}[H]
+\centering
+\caption{Spécification des besoins non fonctionnels}
+\label{tab:besoins-non-fonctionnels}
+\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{|p{1.4cm}|p{3.0cm}|p{10.0cm}|}
+\hline
+\rowcolor{emsiblue}
+\textcolor{white}{\textbf{ID}} & \textcolor{white}{\textbf{Catégorie}} & \textcolor{white}{\textbf{Exigence technique et opérationnelle}} \\
+\hline
+BNF-01 & Sécurité & Aucun secret réel ne doit figurer dans le dépôt Git ; les secrets synthétiques de test sont générés dynamiquement lors du bootstrap et masqués à l'affichage \\
+\hline
+\rowcolor{rowgray}
+BNF-02 & Reproductibilité & Chaque campagne d'audit doit produire des résultats déterministes sans dépendance à des paquets globaux installés sur la machine hôte \\
+\hline
+BNF-03 & Performance & Le démarrage d'un profil Docker doit rester inférieur à 15 secondes et un cycle d'audit complet inférieur à une minute grâce à la parallélisation et au cache Trivy \\
+\hline
+\rowcolor{rowgray}
+BNF-04 & Portabilité & Les scripts, le \texttt{Makefile} et les chemins Docker doivent fonctionner aussi bien sous Linux que sous Windows (Git Bash / MSYS2) sans chemin absolu codé en dur \\
+\hline
+BNF-05 & Fiabilité & Les scripts de contrôle et de comparaison doivent échouer explicitement (fail-closed) en cas de fichier manquant, de JSON corrompu ou de service arrêté \\
+\hline
+\rowcolor{rowgray}
+BNF-06 & Ergonomie & Le tableau de bord web doit offrir une lecture immédiate des écarts Avant/Après avec prise en charge d'un thème clair et d'un thème sombre \\
+\hline
+\end{tabular}
+\end{table}
+
+\section{Modélisation UML}
+La modélisation UML permet de formaliser les interactions entre les utilisateurs humains, les services d'infrastructure et les scripts d'audit avant toute écriture de code.
+
+\subsection{Identification des acteurs}
+Le système fait intervenir trois acteurs distincts dont les responsabilités sont décrites dans le Tableau~\ref{tab:acteurs}.
+
+\begin{table}[H]
+\centering
+\caption{Rôles et responsabilités des acteurs du laboratoire}
+\label{tab:acteurs}
+\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{|p{3.6cm}|p{3.6cm}|p{7.2cm}|}
+\hline
+\rowcolor{emsiblue}
+\textcolor{white}{\textbf{Acteur}} & \textcolor{white}{\textbf{Rôle principal}} & \textcolor{white}{\textbf{Description des actions autorisées}} \\
+\hline
+Administrateur DevSecOps & Déploiement et durcissement & Démarre les profils Docker, amorce Gitea, configure les politiques RBAC Jenkins et l'authentification du registre \\
+\hline
+\rowcolor{rowgray}
+Développeur & Livraison applicative & Modifie le code de \texttt{flask-shop}, pousse ses commits sur \texttt{main} ou \texttt{hardened} et déclenche les pipelines CI/CD \\
+\hline
+Auditeur Sécurité & Évaluation et validation & Lance les scanners statiques et SCA, vérifie les quatre scénarios d'attaque, génère la comparaison et consulte le tableau de bord \\
+\hline
+\end{tabular}
+\end{table}
+
+\subsection{Diagramme de cas d'utilisation global}
+La Figure~\ref{fig:usecase} représente l'ensemble des cas d'utilisation offerts par le laboratoire, regroupés en trois domaines fonctionnels : gestion de l'infrastructure, développement et pipeline, puis audit et restitution.
+
+L'administrateur DevSecOps pilote le cycle de vie des profils \texttt{vulnerable} et \texttt{hardened}, initialise le dépôt Gitea via le script de bootstrap et applique les mécanismes de durcissement (RBAC Jenkins et \texttt{htpasswd} du registre). Le développeur interagit principalement avec la forge Git et le serveur Jenkins pour soumettre le code source de \texttt{flask-shop} et déclencher la construction de l'image applicative soumise aux Quality Gates. L'auditeur de sécurité exécute les analyses Gitleaks, Semgrep et Trivy, vérifie la posture effective à travers les quatre scénarios contrôlés, puis exploite les résultats agrégés dans le tableau de bord web.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.88\textwidth]{diagrams/02-usecase-global.png}
+  \caption{Diagramme de cas d'utilisation global du laboratoire DevSecOps}
+  \label{fig:usecase}
+\end{figure}
+
+\subsection{Diagramme de classes}
+La Figure~\ref{fig:class-model} modélise fidèlement les structures de données réellement manipulées par le code de la plateforme. D'une part, la classe \texttt{Product} correspond directement à la table SQLite \texttt{products} de l'application \texttt{flask-shop}, contenant l'identifiant entier, le nom textuel et le prix réel de chaque article. D'autre part, le domaine d'audit est structuré autour de la classe \texttt{AuditRun}, qui compose l'ensemble des preuves produites pour une phase donnée (\texttt{before} ou \texttt{after}) : les alertes de secrets (\texttt{SecretFinding}), les alertes SAST (\texttt{SastFinding}), les vulnérabilités recensées sur les dépendances ou l'image (\texttt{CveFinding}), l'état de posture réseau (\texttt{PostureCheck}) et les quatre verdicts de scénarios (\texttt{ScenarioResult}).
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.88\textwidth]{diagrams/03-class-model.png}
+  \caption{Diagramme de classes de l'application cible et du modèle d'audit}
+  \label{fig:class-model}
+\end{figure}
+
+\subsection{Diagrammes de séquence}
+Deux diagrammes de séquence illustrent le contraste comportemental entre les deux profils du laboratoire. La Figure~\ref{fig:seq-vuln} décrit le déroulement de l'audit initial sur le profil \texttt{vulnerable}. L'auditeur lance d'abord l'analyse statique et SCA en parallèle, qui remonte immédiatement un secret exposé, sept alertes Semgrep et douze CVE critiques ou élevées dans les dépendances Python, ainsi que 432 CVE critiques ou élevées dans l'image Docker. Lors de la seconde phase, le script de contrôle interroge la Script Console Jenkins avec le compte \texttt{dev-user} et le catalogue du registre de manière anonyme, obtenant dans les deux cas un code \texttt{HTTP 200} qui confirme la vulnérabilité des quatre scénarios.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.88\textwidth]{diagrams/04-seq-audit-vulnerable.png}
+  \caption{Diagramme de séquence de l'audit et des contrôles sur le profil vulnérable}
+  \label{fig:seq-vuln}
+\end{figure}
+
+La Figure~\ref{fig:seq-hardened} détaille à l'inverse le fonctionnement du pipeline sur la branche \texttt{hardened}. À chaque soumission de code dans Gitea, Jenkins déclenche les portes de qualité automatisées. Si l'une des règles de sécurité échoue, le pipeline s'interrompt immédiatement et empêche la publication de l'image. Lorsque l'ensemble des seuils est respecté, Jenkins s'authentifie auprès du registre protégé par \texttt{htpasswd} pour pousser l'image validée, tandis que toute tentative d'accès anonyme au registre est rejetée en \texttt{HTTP 401}.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.88\textwidth]{diagrams/05-seq-hardened-pipeline.png}
+  \caption{Diagramme de séquence du pipeline durci et des Quality Gates DevSecOps}
+  \label{fig:seq-hardened}
+\end{figure}
+
+\subsection{Diagramme d'activité}
+La Figure~\ref{fig:activity} synthétise l'enchaînement complet du protocole expérimental, depuis le lancement du profil vulnérable jusqu'à la génération des tableaux comparatifs et l'affichage sur le tableau de bord. On y distingue notamment l'exécution concurrente des trois scanners (\texttt{fork}/\texttt{join}), la génération conditionnelle du fichier \texttt{htpasswd} lors du passage au profil durci, ainsi que la boucle de vérification garantissant que les quatre scénarios atteignent bien le statut \texttt{BLOCKED}.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[height=0.70\textheight,keepaspectratio]{diagrams/06-activity-workflow.png}
+  \caption{Diagramme d'activité du cycle complet d'audit avant et après durcissement}
+  \label{fig:activity}
+\end{figure}
+
+\section{Architecture technique et base de données}
+\subsection{Architecture réseau et conteneurisée}
+L'infrastructure repose sur un réseau bridge dédié nommé \texttt{devsecops-net} isolant les communications inter-conteneurs. Afin d'éviter tout conflit avec des services déjà présents sur la machine hôte, les ports exposés sont décalés de manière cohérente : Gitea écoute sur le port \texttt{3030}, Jenkins sur le port \texttt{8085}, le Docker Registry sur le port \texttt{5050} et le tableau de bord web local sur le port \texttt{8090}. La Figure~\ref{fig:architecture} illustre l'agencement des services, des volumes persistants et des flux d'audit.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.88\textwidth]{diagrams/07-architecture.png}
+  \caption{Architecture technique et topologie réseau Docker Compose du laboratoire}
+  \label{fig:architecture}
+\end{figure}
+
+Le Tableau~\ref{tab:services-ports} résume les caractéristiques techniques et le mappage des ports de chaque service déployé.
+
+\begin{table}[H]
+\centering
+\caption{Inventaire des services, images et ports du laboratoire}
+\label{tab:services-ports}
+\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{|>{\raggedright\arraybackslash}p{3.8cm}|>{\raggedright\arraybackslash}p{3.4cm}|>{\raggedright\arraybackslash}p{2.2cm}|p{4.7cm}|}
+\hline
+\rowcolor{emsiblue}
+\textcolor{white}{\textbf{Service}} & \textcolor{white}{\textbf{Image / Runtime}} & \textcolor{white}{\textbf{Port hôte}} & \textcolor{white}{\textbf{Profils et rôle}} \\
+\hline
+\code{lab-gitea} & \code{gitea/gitea:1.22} & \code{3030 -> 3000} & Commun : forge Git (\code{main} et \code{hardened}) \\
+\hline
+\rowcolor{rowgray}
+\code{lab-jenkins-vuln} & \code{jenkins:lts-jdk17} & \code{8085 -> 8080} & \code{vulnerable} : root, \code{docker.sock}, sans RBAC \\
+\hline
+\code{lab-jenkins-hardened} & \code{jenkins:lts-jdk17} & \code{8085 -> 8080} & \code{hardened} : \code{1000:1000}, \code{cap_drop}, RBAC \\
+\hline
+\rowcolor{rowgray}
+\code{lab-registry-vuln} & \code{registry:2} & \code{5050 -> 5000} & \code{vulnerable} : accès anonyme ouvert \\
+\hline
+\code{lab-registry-hardened} & \code{registry:2} & \code{5050 -> 5000} & \code{hardened} : authentification \code{htpasswd} \\
+\hline
+\rowcolor{rowgray}
+\code{flask-shop} & \code{python:3.12-slim} & \code{5001 -> 5001} & Application cible Flask + Gunicorn + SQLite \\
+\hline
+\code{dashboard} & Python 3 stdlib & \code{8090} & Tableau de bord local de démonstration \\
+\hline
+\end{tabular}
+\end{table}
+
+\subsection{Modèle de données SQLite et artefacts JSON}
+L'application cible \texttt{flask-shop} s'appuie sur une base relationnelle légère SQLite initialisée automatiquement au démarrage du module (\texttt{init\_db()}) dans le répertoire temporaire portable du système (\texttt{tempfile.gettempdir()/shop.db}). La table unique \texttt{products}, décrite dans le Tableau~\ref{tab:schema-sqlite}, stocke le catalogue minimal interrogeable via la route \texttt{/search}.
+
+\begin{table}[H]
+\centering
+\caption{Structure de la table SQLite \texttt{products} de l'application \texttt{flask-shop}}
+\label{tab:schema-sqlite}
+\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{|p{2.8cm}|p{2.8cm}|p{3.0cm}|p{5.5cm}|}
+\hline
+\rowcolor{emsiblue}
+\textcolor{white}{\textbf{Colonne}} & \textcolor{white}{\textbf{Type SQLite}} & \textcolor{white}{\textbf{Contrainte}} & \textcolor{white}{\textbf{Description}} \\
+\hline
+\texttt{id} & \texttt{INTEGER} & \texttt{PRIMARY KEY} & Identifiant unique auto-incrémenté du produit \\
+\hline
+\rowcolor{rowgray}
+\texttt{name} & \texttt{TEXT} & Non nul (métier) & Désignation du produit (ex. Laptop, Keyboard) \\
+\hline
+\texttt{price} & \texttt{REAL} & Positif & Prix unitaire en devise numérique \\
+\hline
+\end{tabular}
+\end{table}
+
+En complément de la base SQLite applicative, les résultats de chaque campagne d'audit sont persistés sous forme de fichiers JSON normalisés dans \code{evidence/before/} et \code{evidence/after/} : \code{gitleaks.json}, \code{semgrep.json}, \code{trivy-fs.json}, \code{trivy-image.json}, \code{posture.json} et \code{checks/summary.json}. Ce format ouvert permet à la fois la génération automatisée des tableaux du rapport par \code{scripts/compare.py} et l'alimentation directe de l'API \code{/api/state} du tableau de bord web.
+
+\section{Conclusion}
+Dans ce chapitre, nous avons formalisé les dix besoins fonctionnels et les six exigences non fonctionnelles qui encadrent notre laboratoire DevSecOps. La modélisation UML complète, appuyée sur des diagrammes de cas d'utilisation, de classes, de séquence et d'activité, a permis d'aligner strictement la conception sur les composants réellement déployés. L'architecture réseau Docker Compose et le schéma de la base SQLite offrent désormais un socle précis pour présenter, dans le chapitre suivant, la réalisation technique et les interfaces opérationnelles de la plateforme.
+\newpage
