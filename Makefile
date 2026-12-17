@@ -19,12 +19,16 @@ up-vuln:
 up-hardened: ensure-htpasswd
 	docker compose --profile vulnerable down --remove-orphans 2>/dev/null || true
 	docker compose --profile hardened up -d
-	@echo "[*] Waiting for Jenkins (hardened)..."
-	@ready=0; for i in $$(seq 1 90); do if curl -fsS http://localhost:8085/login >/dev/null 2>&1; then ready=1; break; fi; sleep 1; done; \
-		if [ "$$ready" -ne 1 ]; then echo "[!] Jenkins (hardened) did not start in time" >&2; exit 1; fi
+	@echo "[*] Waiting for Jenkins (hardened) & RBAC..."
+	@ready=0; for i in $$(seq 1 90); do \
+		code=$$(curl -s -o /dev/null -w '%{http_code}' -u "dev-user:Dev#LeastPriv!2026" http://localhost:8085/scriptText 2>/dev/null || true); \
+		if [ "$$code" = "403" ]; then ready=1; break; fi; \
+		sleep 1; \
+	done; \
+	if [ "$$ready" -ne 1 ]; then echo "[!] Jenkins (hardened) RBAC did not become ready in time" >&2; exit 1; fi
 	@echo "[+] Hardened stack is UP (Gitea :3030, Jenkins :8085, Registry :5050)"
 
-bootstrap:
+bootstrap: ensure-htpasswd
 	bash scripts/bootstrap.sh
 
 audit-before:

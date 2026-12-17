@@ -7,8 +7,6 @@ from flask import Flask, request, jsonify
 
 app = Flask(__name__)
 
-# DURCISSEMENT : secret lu depuis l'environnement, jamais codé en dur
-APP_CONFIG_SECRET = os.environ.get("APP_CONFIG_SECRET", "")
 DB_PATH = os.environ.get("DB_PATH", os.path.join(tempfile.gettempdir(), "shop.db"))
 
 
@@ -48,12 +46,14 @@ def search():
 
 @app.route("/ping")
 def ping():
-    # DURCISSEMENT : validation stricte d'adresse IP + vérification TCP sans sous-processus shell
+    # DURCISSEMENT : validation stricte d'adresse IP loopback + vérification TCP sans sous-processus shell
     host = request.args.get("host", "127.0.0.1")
     try:
-        ipaddress.ip_address(host)
+        ip = ipaddress.ip_address(host)
     except ValueError:
         return jsonify({"error": "Invalid IP address"}), 400
+    if not ip.is_loopback:
+        return jsonify({"error": "Only loopback IP addresses are allowed"}), 400
     try:
         with socket.create_connection((host, 5001), timeout=2):
             return jsonify({"host": host, "reachable": True})

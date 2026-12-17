@@ -15,7 +15,7 @@ pipeline {
         }
         stage('Quality Gate 1 - Secret Scan (Gitleaks)') {
             steps {
-                sh 'gitleaks detect --source . --no-git --exit-code 1'
+                sh 'gitleaks detect --source . --exit-code 1'
             }
         }
         stage('Quality Gate 2 - SAST (Semgrep)') {

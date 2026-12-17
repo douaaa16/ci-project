@@ -48,8 +48,7 @@ def rbacStrategy = new AuthorizationStrategy() {
 
 Thread.start {
     while (instance.getInitLevel() != hudson.init.InitMilestone.COMPLETED) {
-        sleep(200)
+        sleep(100)
     }
-    sleep(2000)
     instance.setAuthorizationStrategy(rbacStrategy)
 }

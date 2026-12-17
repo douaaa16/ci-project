@@ -17,7 +17,7 @@ def load_json(path: Path):
 
 def count_trivy(path: Path):
     data = load_json(path)
-    counts = {"CRITICAL": 0, "HIGH": 0, "MEDIUM": 0, "LOW": 0}
+    counts = {"CRITICAL": 0, "HIGH": 0, "MEDIUM": 0, "LOW": 0, "UNKNOWN": 0}
     for result in data.get("Results", []) or []:
         for vuln in result.get("Vulnerabilities", []) or []:
             sev = vuln.get("Severity", "").upper()

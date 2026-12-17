@@ -48,6 +48,7 @@ HOST_REPO="$(host_path "${SCAN_TMP}/repo")"
 HOST_OUT="$(host_path "${OUT_DIR}")"
 
 echo "[1-3/5] Running Gitleaks, Semgrep, and Trivy FS in parallel..."
+rm -f "${OUT_DIR}/gitleaks.json" "${OUT_DIR}/semgrep.json" "${OUT_DIR}/trivy-fs.json" "${OUT_DIR}/trivy-image.json" "${OUT_DIR}/posture.json"
 docker run --rm -v "${HOST_REPO}:/repo:ro" -v "${HOST_OUT}:/out" \
   zricethezav/gitleaks:latest detect --source=/repo \
   --report-format=json --report-path=/out/gitleaks.json \
@@ -64,7 +65,9 @@ docker run --rm -v trivy-cache:/root/.cache -v "${HOST_REPO}:/src:ro" -v "${HOST
   --format json --output /out/trivy-fs.json /src &
 PID_TRIVY_FS=$!
 
-wait "${PID_GITLEAKS}" "${PID_SEMGREP}" "${PID_TRIVY_FS}"
+wait "${PID_GITLEAKS}"
+wait "${PID_SEMGREP}"
+wait "${PID_TRIVY_FS}"
 require_output "${OUT_DIR}/gitleaks.json" "Gitleaks"
 require_output "${OUT_DIR}/semgrep.json" "Semgrep"
 require_output "${OUT_DIR}/trivy-fs.json" "Trivy FS"
@@ -77,10 +80,18 @@ docker run --rm -v trivy-cache:/root/.cache -v /var/run/docker.sock:/var/run/doc
 require_output "${OUT_DIR}/trivy-image.json" "Trivy Image"
 
 echo "[5/5] Auditing RBAC, tokens & service posture..."
+if [[ "$(docker inspect -f '{{.State.Running}}' "${JENKINS_CTN}" 2>/dev/null || true)" != "true" ]]; then
+  echo "[!] Posture check failed: container ${JENKINS_CTN} is not running" >&2
+  exit 1
+fi
 REG_ANON_CODE="$(curl -s -o /dev/null -w '%{http_code}' http://localhost:5050/v2/_catalog || true)"
 JENKINS_ANON_CODE="$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8085/api/json || true)"
 DEV_SCRIPT_CODE="$(curl -s -o /dev/null -w '%{http_code}' -u "dev-user:${DEV_PASS}" http://localhost:8085/scriptText || true)"
-if docker inspect "${JENKINS_CTN}" 2>/dev/null | grep -q "/var/run/docker.sock"; then
+if [[ "${REG_ANON_CODE}" == "000" || "${JENKINS_ANON_CODE}" == "000" || "${DEV_SCRIPT_CODE}" == "000" ]]; then
+  echo "[!] Posture check failed: unreachable service (registry=${REG_ANON_CODE}, jenkins=${JENKINS_ANON_CODE}, scriptText=${DEV_SCRIPT_CODE})" >&2
+  exit 1
+fi
+if docker inspect "${JENKINS_CTN}" | grep -q "/var/run/docker.sock"; then
   DOCKER_SOCK_MOUNTED="true"
 else
   DOCKER_SOCK_MOUNTED="false"

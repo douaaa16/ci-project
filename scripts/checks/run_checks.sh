@@ -47,9 +47,13 @@ SCRIPT_HTTP="$(curl -s -o /dev/null -w '%{http_code}' -u "dev-user:${DEV_PASS}" 
 if [[ "${SCRIPT_HTTP}" == "200" || "${SCRIPT_HTTP}" == "405" ]]; then
   S2_STATUS="VULNERABLE"
   S2_DETAIL="dev-user can reach Script Console endpoint (HTTP ${SCRIPT_HTTP})"
-elif [[ "${SCRIPT_HTTP}" == "401" || "${SCRIPT_HTTP}" == "403" ]]; then
+elif [[ "${SCRIPT_HTTP}" == "403" ]]; then
   S2_STATUS="BLOCKED"
   S2_DETAIL="dev-user denied Script Console access (HTTP ${SCRIPT_HTTP})"
+elif [[ "${SCRIPT_HTTP}" == "401" ]]; then
+  S2_STATUS="ERROR"
+  S2_DETAIL="Authentication failed for dev-user on /scriptText (HTTP 401 — check active profile/credentials)"
+  EXIT_CODE=1
 else
   S2_STATUS="ERROR"
   S2_DETAIL="Unexpected Jenkins response on /scriptText (HTTP ${SCRIPT_HTTP})"

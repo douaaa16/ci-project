@@ -48,6 +48,10 @@ class TestHardenedApp(unittest.TestCase):
         bad = self.client.get("/ping?host=127.0.0.1;id")
         self.assertEqual(bad.status_code, 400)
 
+        for non_loopback in ("169.254.169.254", "10.0.0.1"):
+            ssrf = self.client.get(f"/ping?host={non_loopback}")
+            self.assertEqual(ssrf.status_code, 400)
+
         with mock.patch.object(
             self.mod.socket, "create_connection", side_effect=OSError("refused")
         ):
@@ -88,6 +92,7 @@ class TestCompareScript(unittest.TestCase):
                                     {"Severity": "CRITICAL"},
                                     {"Severity": "HIGH"},
                                     {"Severity": "LOW"},
+                                    {"Severity": "UNKNOWN"},
                                 ]
                             }
                         ]
@@ -97,7 +102,7 @@ class TestCompareScript(unittest.TestCase):
             )
             counts = self.mod.count_trivy(report)
             self.assertEqual(
-                counts, {"CRITICAL": 1, "HIGH": 1, "MEDIUM": 0, "LOW": 1}
+                counts, {"CRITICAL": 1, "HIGH": 1, "MEDIUM": 0, "LOW": 1, "UNKNOWN": 1}
             )
 
 
@@ -119,6 +124,41 @@ class TestDashboardServer(unittest.TestCase):
             self.assertFalse(state["before"]["present"])
             self.assertTrue(state["after"]["present"])
             self.assertEqual(state["after"]["secrets_count"], 0)
+
+    def test_parse_trivy_sorts_critical_first_and_counts_unknown(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            report = Path(tmp) / "trivy.json"
+            vulns = [{"VulnerabilityID": f"CVE-HIGH-{i}", "Severity": "HIGH"} for i in range(12)]
+            vulns.append({"VulnerabilityID": "CVE-CRIT-1", "Severity": "CRITICAL"})
+            vulns.append({"VulnerabilityID": "CVE-UNK-1", "Severity": "UNKNOWN"})
+            report.write_text(
+                json.dumps({"Results": [{"Target": "img", "Vulnerabilities": vulns}]}),
+                encoding="utf-8",
+            )
+            parsed = self.mod.parse_trivy(report)
+            self.assertEqual(parsed["top"][0]["id"], "CVE-CRIT-1")
+            self.assertEqual(len(parsed["top"]), 12)
+            self.assertEqual(parsed["counts"]["UNKNOWN"], 1)
+            self.assertEqual(parsed["total"], 14)
+
+    def test_handler_accepts_query_strings(self):
+        import threading
+        import urllib.request
+
+        srv = self.mod.ThreadingHTTPServer(("127.0.0.1", 0), self.mod.DashboardHandler)
+        t = threading.Thread(target=srv.serve_forever, daemon=True)
+        t.start()
+        try:
+            port = srv.server_address[1]
+            with mock.patch.object(self.mod, "build_state", return_value={"ok": True}):
+                with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/state?t=123", timeout=2) as r:
+                    self.assertEqual(r.status, 200)
+                    self.assertEqual(json.loads(r.read()), {"ok": True})
+                with urllib.request.urlopen(f"http://127.0.0.1:{port}/?demo=1", timeout=2) as r:
+                    self.assertEqual(r.status, 200)
+        finally:
+            srv.shutdown()
+            srv.server_close()
 
 
 if __name__ == "__main__":

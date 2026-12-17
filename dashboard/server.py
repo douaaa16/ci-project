@@ -3,6 +3,7 @@
 import json
 import os
 import urllib.error
+import urllib.parse
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -31,16 +32,17 @@ def parse_trivy(path: Path):
     data = read_json(path, None)
     if not isinstance(data, dict):
         return None
-    counts = {"CRITICAL": 0, "HIGH": 0, "MEDIUM": 0, "LOW": 0}
-    top = []
+    counts = {"CRITICAL": 0, "HIGH": 0, "MEDIUM": 0, "LOW": 0, "UNKNOWN": 0}
+    crit = []
+    high = []
     for result in data.get("Results") or []:
         target = result.get("Target", "")
         for v in result.get("Vulnerabilities") or []:
             sev = (v.get("Severity") or "").upper()
             if sev in counts:
                 counts[sev] += 1
-            if sev in ("CRITICAL", "HIGH") and len(top) < 12:
-                top.append(
+            if sev == "CRITICAL" and len(crit) < 12:
+                crit.append(
                     {
                         "id": v.get("VulnerabilityID", ""),
                         "pkg": v.get("PkgName", ""),
@@ -50,6 +52,18 @@ def parse_trivy(path: Path):
                         "target": target,
                     }
                 )
+            elif sev == "HIGH" and len(high) < 12:
+                high.append(
+                    {
+                        "id": v.get("VulnerabilityID", ""),
+                        "pkg": v.get("PkgName", ""),
+                        "installed": v.get("InstalledVersion", ""),
+                        "fixed": v.get("FixedVersion") or "—",
+                        "severity": sev,
+                        "target": target,
+                    }
+                )
+    top = (crit + high)[:12]
     return {
         "counts": counts,
         "crit_high": counts["CRITICAL"] + counts["HIGH"],
@@ -135,7 +149,8 @@ def build_state(probe_services: bool = True):
 
 class DashboardHandler(BaseHTTPRequestHandler):
     def do_GET(self):
-        if self.path == "/api/state":
+        path = urllib.parse.urlsplit(self.path).path
+        if path == "/api/state":
             body = json.dumps(build_state()).encode("utf-8")
             self.send_response(200)
             self.send_header("Content-Type", "application/json; charset=utf-8")
@@ -145,7 +160,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
             self.wfile.write(body)
             return
 
-        if self.path in ("/", "/index.html"):
+        if path in ("/", "/index.html"):
             body = HTML_PATH.read_bytes()
             self.send_response(200)
             self.send_header("Content-Type", "text/html; charset=utf-8")

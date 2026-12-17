@@ -8,11 +8,6 @@ GITEA_PASS="LabAdmin2026!"
 GITEA_EMAIL="labadmin@devsecops.local"
 REPO_NAME="flask-shop"
 
-echo "[*] Generating htpasswd for hardened registry..."
-mkdir -p "${ROOT_DIR}/infra/registry/auth"
-docker run --rm --entrypoint htpasswd httpd:2-alpine -Bbn ci-deployer "HardenedReg#2026" \
-  > "${ROOT_DIR}/infra/registry/auth/htpasswd"
-
 echo "[*] Waiting for Gitea to be ready..."
 GITEA_READY=0
 for i in $(seq 1 40); do

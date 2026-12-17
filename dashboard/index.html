@@ -645,7 +645,11 @@
       } else if (activeTab === "trivy") {
         const fs = p.trivy_fs;
         const img = p.trivy_img;
-        const top = [...(fs?.top || []), ...(img?.top || [])].slice(0, 12);
+        const fsTop = fs?.top || [];
+        const imgTop = img?.top || [];
+        const fsTake = Math.min(fsTop.length, Math.max(6, 12 - imgTop.length));
+        const imgTake = Math.min(imgTop.length, 12 - fsTake);
+        const top = [...fsTop.slice(0, fsTake), ...imgTop.slice(0, imgTake)];
         const summary = `<p style="margin:0 0 12px" class="muted">
           Dependencies (Trivy FS): <strong style="color:var(--ink)">${fs ? `${fs.crit_high} Crit/High (${fs.total} total)` : "n/a"}</strong>
           &nbsp;|&nbsp;
