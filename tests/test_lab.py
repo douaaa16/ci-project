@@ -304,41 +304,5 @@ class TestAttackRunner(unittest.TestCase):
                 self.assertEqual(ev["verdict"], "BLOCKED")
 
 
-class TestMcpDemoPresenter(unittest.TestCase):
-    def setUp(self):
-        self.mod = load_module("mcp_demo_presenter", ROOT / "scripts" / "mcp_demo_presenter.py")
-
-    def test_demo_steps_and_eval_script(self):
-        self.assertEqual(len(self.mod.DEMO_STEPS), 7)
-        for idx, step in enumerate(self.mod.DEMO_STEPS, start=1):
-            self.assertEqual(step["id"], idx)
-            self.assertTrue(step["title"])
-            self.assertTrue(step["function_summary"])
-            self.assertTrue(step["pitch"])
-            js = self.mod.build_demo_eval_script(step)
-            self.assertIn("window.__demoGo", js)
-
-    def test_list_cli_exits_zero(self):
-        self.assertEqual(self.mod.main(["--list"]), 0)
-
-    def test_extract_page_id_parses_mcp_output(self):
-        sample = {
-            "content": [
-                {"type": "text", "text": "## Pages\n0: about:blank\n2: http://127.0.0.1:8090/ [selected]"}
-            ]
-        }
-        self.assertEqual(self.mod.extract_page_id(sample, "http://127.0.0.1:8090/"), 2)
-
-    def test_call_tool_raises_on_mcp_is_error(self):
-        client = self.mod.McpStdioClient(["true"])
-        with mock.patch.object(
-            client,
-            "request",
-            return_value={"isError": True, "content": [{"type": "text", "text": "Missing pageId"}]},
-        ):
-            with self.assertRaises(RuntimeError):
-                client.call_tool("evaluate_script", {"function": "() => 1"})
-
-
 if __name__ == "__main__":
     unittest.main()

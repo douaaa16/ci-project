@@ -12,12 +12,7 @@
    ```bash
    make dashboard
    ```
-2. *(Optional — arrow-key browser navigation via MCP)* Start the interactive presenter in terminal 2:
-   ```bash
-   make demo-mcp
-   ```
-   - Press **`→` (Right Arrow)** / **`Space`** or **`←` (Left Arrow)** to drive Chrome via `chrome-devtools-mcp` while reading the live speaker cue cards in your terminal.
-   - If focused directly on the browser window, **`←` / `→`** also cycles through the 4 tabs, and **`Esc`** closes the Playbook drawer.
+   - When focused on the browser window, **`←` / `→`** cycles through the 4 tabs, and **`Esc`** closes the Playbook drawer.
 
 ---
 

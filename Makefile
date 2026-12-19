@@ -52,9 +52,6 @@ compare:
 dashboard:
 	$(PYTHON) -B dashboard/server.py
 
-demo-mcp:
-	$(PYTHON) -B scripts/mcp_demo_presenter.py
-
 test:
 	$(PYTHON) -B -m unittest discover -s tests -v
 

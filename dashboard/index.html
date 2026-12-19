@@ -1236,53 +1236,6 @@
       tab.addEventListener("click", () => activateView(tab.dataset.view));
     });
 
-    // Hook for automated MCP demo presenter (scripts/mcp_demo_presenter.py)
-    window.__demoGo = async function(step) {
-      if (!step) return "no-step";
-      if (step.theme) {
-        applyTheme(step.theme);
-        localStorage.setItem("lab-theme", step.theme);
-      }
-      if (step.closeDrawer) closePlaybook();
-      if (step.view) activateView(step.view);
-      if (step.view === "attacks" && step.expandAttackId) {
-        await loadAttacks();
-        const card = Array.from(document.querySelectorAll("#attackList .event")).find(el =>
-          el.textContent.includes(step.expandAttackId)
-        );
-        if (card) {
-          card.classList.add("open");
-          card.scrollIntoView({ behavior: "smooth", block: "center" });
-        }
-      }
-      if (step.view === "findings") {
-        if (step.findingsPhase) {
-          findingsPhase = step.findingsPhase;
-          document.querySelectorAll("[data-fphase]").forEach(b =>
-            b.classList.toggle("active", b.dataset.fphase === findingsPhase)
-          );
-        }
-        if (step.fixable !== undefined) {
-          document.getElementById("fFixable").value = step.fixable;
-        }
-        await loadFindings();
-      }
-      if (step.view === "diffs" && step.diffKey && diffs[step.diffKey]) {
-        activeDiffKey = step.diffKey;
-        renderDiffsView();
-      }
-      if (step.playbookId) {
-        openPlaybook(step.playbookId);
-      }
-      if (step.scrollToSelector) {
-        const targetEl = document.querySelector(step.scrollToSelector);
-        if (targetEl) targetEl.scrollIntoView({ behavior: "smooth", block: "center" });
-      } else if (step.scrollTop) {
-        window.scrollTo({ top: 0, behavior: "smooth" });
-      }
-      return `ok:${step.view || ""}:${step.playbookId || ""}`;
-    };
-
     ["atkPhase", "atkVerdict", "atkCategory", "atkTactic"].forEach(id => {
       document.getElementById(id).addEventListener("change", loadAttacks);
     });
