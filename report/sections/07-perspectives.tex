@@ -8,8 +8,8 @@ Dans le cadre local du laboratoire, les échanges entre Gitea, Jenkins, le regis
 \unnumberedsection{Signature cryptographique des images et génération de SBOM}
 L'authentification \texttt{htpasswd} du registre empêche les dépôts anonymes, mais ne garantit pas l'intégrité cryptographique d'une image jusqu'au déploiement. L'ajout de Cosign (projet Sigstore) pour signer chaque image validée par Jenkins et la génération systématique d'une nomenclature logicielle (SBOM) au format CycloneDX ou SPDX renforceraient la traçabilité complète de la chaîne d'approvisionnement.
 
-\unnumberedsection{Construction sans privilèges et images minimales}
-Afin de supprimer les 60 vulnérabilités système résiduelles héritées de l'image Debian slim tout en permettant la construction d'images depuis un agent Jenkins sans démon Docker, il conviendrait d'intégrer un constructeur rootless tel que Kaniko ou Buildah et de migrer l'exécution finale de \texttt{flask-shop} vers une image distroless dépourvue d'interpréteur shell.
+\unnumberedsection{Construction sans privilèges et durcissement runtime}
+Si la migration multi-étapes vers \code{python:3.12-alpine} a déjà permis d'éliminer l'intégralité des vulnérabilités critiques et élevées de l'image (ne laissant que 6 vulnérabilités moyennes ou basses), la construction d'images depuis un agent Jenkins isolé sans accès au démon Docker demeure un enjeu industriel majeur. L'intégration d'un constructeur rootless tel que Kaniko ou Buildah, couplée à des politiques d'exécution runtime (Falco ou AppArmor), renforcerait encore l'isolation des pipelines.
 
 \unnumberedsection{Intégration de tests dynamiques DAST}
 Les analyses actuelles couvrent le code source (SAST), les secrets et les dépendances (SCA). L'ajout d'une étape DAST automatisée dans le pipeline à l'aide d'OWASP ZAP permettrait de sonder l'application \texttt{flask-shop} en cours d'exécution afin de vérifier automatiquement les en-têtes de sécurité HTTP, la gestion des erreurs et la résistance aux injections sur les routes exposées.

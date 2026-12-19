@@ -1,72 +1,125 @@
 \unnumberedchapter{Tests et Validation}
 
-La validation du laboratoire DevSecOps repose sur deux niveaux complémentaires : une suite de tests unitaires automatisés exécutés via \code{make test}, et une campagne complète de tests de sécurité en conditions réelles opposant le profil \code{vulnerable} au profil \code{hardened}.
+La validation du laboratoire DevSecOps repose sur trois niveaux complémentaires~: une suite de treize tests unitaires automatisés exécutés via \code{make test}, un benchmark comparatif d'images Docker minimales évaluées par Trivy, et une campagne complète de sept scénarios d'attaque en conditions réelles opposant le profil \code{vulnerable} au profil \code{hardened}.
 
 \unnumberedsection{Tests unitaires et fonctionnels}
-Le module \code{tests/test_lab.py} regroupe sept tests automatisés écrits avec le framework standard \code{unittest} de Python. Ils vérifient de manière déterministe le comportement sécurisé de l'application \code{app/hardened/app.py}, la gestion stricte des erreurs dans \code{scripts/compare.py} et le masquage des secrets dans \code{dashboard/server.py}. L'exécution complète des sept tests aboutit en 0,12 seconde avec un taux de réussite de 100~\%, comme détaillé dans le Tableau~\ref{tab:tests-unitaires}.
+Le module \code{tests/test_lab.py} regroupe treize tests automatisés écrits avec le framework standard \code{unittest} de Python. Ils vérifient de manière déterministe les protections de \code{app/hardened/app.py}, le mode strict de \code{scripts/compare.py}, l'absence de troncature et les filtres des endpoints REST de \code{dashboard/server.py}, ainsi que le masquage des identifiants et les verdicts de \code{scripts/checks/run_attacks.py}. L'exécution complète des treize tests aboutit en moins d'une seconde avec un taux de réussite de 100~\%, comme détaillé dans le Tableau~\ref{tab:tests-unitaires}.
 
-\begin{table}[H]
+\begin{table}[htbp]
 \centering
-\caption{Résultats de la suite de tests unitaires automatisés (\texttt{tests/test\_lab.py})}
+\singlespacing
+\small
+\caption{Résultats de la suite de treize tests unitaires automatisés (\texttt{tests/test\_lab.py})}
 \label{tab:tests-unitaires}
-\renewcommand{\arraystretch}{1.25}
-\begin{tabular}{|p{1.1cm}|>{\raggedright\arraybackslash}p{2.7cm}|>{\raggedright\arraybackslash}p{3.0cm}|>{\raggedright\arraybackslash}p{2.7cm}|>{\raggedright\arraybackslash}p{2.3cm}|p{1.4cm}|}
+\renewcommand{\arraystretch}{1.12}
+\begin{tabular}{|p{1.15cm}|>{\raggedright\arraybackslash}p{2.9cm}|>{\raggedright\arraybackslash}p{3.0cm}|>{\raggedright\arraybackslash}p{2.55cm}|>{\raggedright\arraybackslash}p{2.2cm}|p{1.35cm}|}
 \hline
 \rowcolor{emsiblue}
 \textcolor{white}{\textbf{ID}} & \textcolor{white}{\textbf{Scénario}} & \textcolor{white}{\textbf{Entrée}} & \textcolor{white}{\textbf{Attendu}} & \textcolor{white}{\textbf{Obtenu}} & \textcolor{white}{\textbf{Statut}} \\
 \hline
-TU-01 & Santé API (\code{/health}) & Requête \code{GET /health} & \code{HTTP 200}, \code{hardened} & Conforme & Réussi \\
+TU-01 & Santé API (\code{/health}) & \code{GET /health} & \code{HTTP 200}, \code{hardened} & Conforme & Réussi \\
 \hline
 \rowcolor{rowgray}
 TU-02 & Rejet SQLi (\code{/search}) & \code{q=' OR '1'='1} & \code{HTTP 200}, liste vide & Liste vide & Réussi \\
 \hline
-TU-03 & Rejet inj. OS (\code{/ping}) & \code{host=127.0.0.1;id} & \code{HTTP 400 Invalid IP} & \code{HTTP 400} & Réussi \\
+TU-03 & Rejet inj. OS (\code{/ping}) & \code{127.0.0.1;id} / erreur & \code{HTTP 400} ou \code{502/504} & Conforme & Réussi \\
 \hline
 \rowcolor{rowgray}
-TU-04 & Timeout réseau (\code{/ping}) & IP valide injoignable & \code{HTTP 502} ou \code{504} & \code{502/504} & Réussi \\
+TU-04 & Mode strict \code{compare.py} & Fichier absent/invalide & Arrêt \code{SystemExit} & \code{SystemExit} & Réussi \\
 \hline
-TU-05 & Comptage CVE Trivy & Rapport JSON synthétique & Somme exacte par sévérité & Exacte & Réussi \\
+TU-05 & Comptage CVE Trivy & Rapport JSON synthétique & Somme par sévérité & Exacte & Réussi \\
 \hline
 \rowcolor{rowgray}
-TU-06 & Mode strict \code{compare.py} & Fichier absent ou invalide & Arrêt \code{SystemExit} & \code{SystemExit} & Réussi \\
+TU-06 & Masquage secrets UI & Chaîne \code{sample-token...} & Centre masqué (\code{*}) & Masquée & Réussi \\
 \hline
-TU-07 & Masquage secrets & Chaîne \code{sample-token...} & Centre masqué (\code{*}) & Masquée & Réussi \\
+TU-07 & Agrégation \code{build_state} & Preuves absentes/présentes & État JSON cohérent & Conforme & Réussi \\
+\hline
+\rowcolor{rowgray}
+TU-08 & Tri Trivy et \code{UNKNOWN} & Findings multi-sévérités & Tri \code{CRITICAL} d'abord & Conforme & Réussi \\
+\hline
+TU-09 & Routage query strings & URL avec paramètres & \code{HTTP 200} JSON & Conforme & Réussi \\
+\hline
+\rowcolor{rowgray}
+TU-10 & Endpoint \code{/api/findings} & 25 findings + filtres & 0 troncature, filtré & 25/25 & Réussi \\
+\hline
+TU-11 & Endpoint \code{/api/attacks} & Fichier \code{events.jsonl} & Parsing et filtres & Conforme & Réussi \\
+\hline
+\rowcolor{rowgray}
+TU-12 & Masquage \code{run_attacks} & En-têtes \code{Authorization} & Jetons remplacés & Masqués & Réussi \\
+\hline
+TU-13 & Verdicts sondes Flask & SQLi, CMDi, SSRF & \code{VULNERABLE}/\code{BLOCKED} & Conforme & Réussi \\
 \hline
 \end{tabular}
 \end{table}
 
-\unnumberedsection{Validation des quatre scénarios de sécurité}
-Les quatre scénarios contrôlés de compromission ont été exécutés successivement sur le profil \code{vulnerable} (\code{make audit-before} puis \code{make attacks-before}) et sur le profil \code{hardened} (\code{make audit-after} puis \code{make attacks-after}). Le Tableau~\ref{tab:tests-securite} synthétise les entrées testées, les réponses observées et les statuts finaux obtenus après durcissement.
+\unnumberedsection{Benchmark comparatif des images Docker minimales}
+Afin d'éliminer les vulnérabilités critiques et élevées héritées de l'image système de \code{flask-shop}, le script \code{scripts/benchmark_images.sh} a construit et scanné par Trivy trois images candidates et consigné les mesures dans \code{evidence/image-benchmark.json}. Le Tableau~\ref{tab:image-benchmark} synthétise le compromis mesuré entre taille d'image, temps de construction et nombre de vulnérabilités.
 
-\begin{table}[H]
+\begin{table}[htbp]
 \centering
-\caption{Validation des quatre scénarios d'exploitation après durcissement}
+\singlespacing
+\small
+\caption{Benchmark Trivy des images de base candidates pour le Dockerfile durci}
+\label{tab:image-benchmark}
+\renewcommand{\arraystretch}{1.18}
+\begin{tabular}{|>{\raggedright\arraybackslash}p{4.8cm}|>{\centering\arraybackslash}p{1.9cm}|>{\centering\arraybackslash}p{2.0cm}|>{\centering\arraybackslash}p{2.5cm}|>{\centering\arraybackslash}p{2.3cm}|}
+\hline
+\rowcolor{emsiblue}
+\textcolor{white}{\textbf{Image candidate}} & \textcolor{white}{\textbf{Taille}} & \textcolor{white}{\textbf{Build}} & \textcolor{white}{\textbf{Crit/High (Fix.)}} & \textcolor{white}{\textbf{Total CVE}} \\
+\hline
+\code{python:3.12-alpine} (multi-étapes, retenue) & 57,5 Mo & 113,9 s & 0 (0) & 6 \\
+\hline
+\rowcolor{rowgray}
+\code{python:3.12-slim} & 120,1 Mo & 6,4 s & 62 (11) & 274 \\
+\hline
+\code{gcr.io/distroless/python3-debian12:nonroot} & 56,7 Mo & 78,6 s & 127 (48) & 484 \\
+\hline
+\end{tabular}
+\end{table}
+
+Ce benchmark justifie le choix de \code{python:3.12-alpine} en construction multi-étapes~: malgré un temps de compilation initial plus élevé lié à \code{apk upgrade} et à la construction des roues Python, l'image finale divise par deux l'empreinte disque par rapport à \code{slim} (57,5 Mo contre 120,1 Mo) et réduit les vulnérabilités critiques et élevées à exactement zéro (contre 62 pour \code{slim} et 127 pour \code{distroless} basé sur Debian 12).
+
+\unnumberedsection{Validation des sept scénarios d'attaque}
+Les sept scénarios contrôlés de compromission (quatre vecteurs CI/CD et trois sondes applicatives à chaud) ont été exécutés sur le profil \code{vulnerable} (\code{make audit-before} puis \code{make attacks-before}) puis sur le profil \code{hardened} (\code{make audit-after} puis \code{make attacks-after}), produisant les journaux structurés \code{events.jsonl}. Le Tableau~\ref{tab:tests-securite} synthétise les entrées testées, les réponses observées et les statuts finaux obtenus après durcissement.
+
+\begin{table}[htbp]
+\centering
+\singlespacing
+\small
+\caption{Validation des sept scénarios d'exploitation CI/CD et applicatifs après durcissement}
 \label{tab:tests-securite}
-\renewcommand{\arraystretch}{1.25}
-\begin{tabular}{|p{1.1cm}|>{\raggedright\arraybackslash}p{2.7cm}|>{\raggedright\arraybackslash}p{3.0cm}|>{\raggedright\arraybackslash}p{2.7cm}|>{\raggedright\arraybackslash}p{2.3cm}|p{1.4cm}|}
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{|p{1.4cm}|>{\raggedright\arraybackslash}p{2.6cm}|>{\raggedright\arraybackslash}p{3.0cm}|>{\raggedright\arraybackslash}p{2.5cm}|>{\raggedright\arraybackslash}p{2.3cm}|p{1.35cm}|}
 \hline
 \rowcolor{emsiblue}
 \textcolor{white}{\textbf{ID}} & \textcolor{white}{\textbf{Scénario}} & \textcolor{white}{\textbf{Entrée / Action}} & \textcolor{white}{\textbf{Attendu (Durci)}} & \textcolor{white}{\textbf{Obtenu}} & \textcolor{white}{\textbf{Statut}} \\
 \hline
-TS-01 & Fuite secrets & Scan Gitleaks sur \code{app/hardened} & 0 secret détecté & 0 (\code{BLOCKED}) & Réussi \\
+CICD-01 & Fuite secrets & Scan Gitleaks sur \code{app/hardened} & 0 secret détecté & 0 (\code{BLOCKED}) & Réussi \\
 \hline
 \rowcolor{rowgray}
-TS-02 & Abus RBAC Jenkins & \code{POST /scriptText} (\code{dev-user}) & Accès refusé (\code{HTTP 403}) & \code{HTTP 403} (\code{BLOCKED}) & Réussi \\
+CICD-02 & Abus RBAC Jenkins & \code{POST /scriptText} (\code{dev-user}) & Accès refusé (\code{HTTP 403}) & \code{HTTP 403} (\code{BLOCKED}) & Réussi \\
 \hline
-TS-03 & Montage \code{docker.sock} & Inspection des volumes & Montage absent (\code{false}) & Absent (\code{BLOCKED}) & Réussi \\
+CICD-03 & Montage \code{docker.sock} & Inspection des volumes & Montage absent (\code{false}) & Absent (\code{BLOCKED}) & Réussi \\
 \hline
 \rowcolor{rowgray}
-TS-04 & Registry anonyme & \code{GET /v2/_catalog} sans auth & Rejet (\code{HTTP 401}) & \code{HTTP 401} (\code{BLOCKED}) & Réussi \\
+CICD-04 & Registry anonyme & \code{GET /v2/_catalog} sans auth & Rejet (\code{HTTP 401}) & \code{HTTP 401} (\code{BLOCKED}) & Réussi \\
+\hline
+APP-01 & Injection SQL & \code{GET /search?q=' OR '1'='1} & Liste vide (\code{HTTP 200}) & \code{[]} (\code{BLOCKED}) & Réussi \\
+\hline
+\rowcolor{rowgray}
+APP-02 & Injection OS & \code{GET /ping?host=127.0.0.1;id} & Rejet validation (\code{HTTP 400}) & \code{HTTP 400} (\code{BLOCKED}) & Réussi \\
+\hline
+APP-03 & SSRF / IP externe & \code{GET /ping?host=169.254.169.254} & Blocage loopback (\code{HTTP 400}) & \code{HTTP 400} (\code{BLOCKED}) & Réussi \\
 \hline
 \end{tabular}
 \end{table}
 
 \unnumberedsection{Bilan comparatif quantifié Avant / Après}
-L'agrégation automatique des preuves produites lors de la campagne complète en conditions réelles par \code{scripts/compare.py} génère directement le Tableau~\ref{tab:comparison}. Le démarrage du profil durci s'effectue en moins de dix secondes et le cycle complet d'audit (incluant la construction de l'image Docker et les quatre analyses) s'exécute en 33 secondes.
+L'agrégation automatique des preuves produites lors de la campagne complète en conditions réelles par \code{scripts/compare.py} génère directement le Tableau~\ref{tab:comparison}. Le démarrage du profil durci s'effectue en une dizaine de secondes et les résultats sont instantanément exploitables dans l'établi Purple-Team.
 
 \input{tables/comparison.tex}
 
-L'analyse de ces résultats confirme un gain de sécurité net sur l'ensemble des axes mesurés. Les secrets exposés et les alertes SAST Semgrep tombent intégralement à zéro. Les vulnérabilités critiques et élevées des dépendances Python (\code{trivy fs}) sont totalement éliminées (de 12 à 0), tandis que celles de l'image Docker diminuent de 86~\% (de 432 à 60 critiques/élevées et de 1\,144 à 249 au total). Les quatre scénarios d'exploitation basculent tous de \code{VULNERABLE} à \code{BLOCKED}.
+L'analyse de ces résultats confirme un gain de sécurité net sur l'ensemble des axes mesurés. Les secrets exposés et les alertes SAST Semgrep tombent intégralement à zéro. Les vulnérabilités critiques et élevées des dépendances Python (\code{trivy fs}) sont totalement éliminées (de 12 à 0), tout comme celles de l'image Docker (de 432 à 0, dont 289 vulnérabilités corrigeables ramenées à 0, et un volume global réduit de 1\,147 à 6 vulnérabilités moyennes ou basses). Les sept scénarios d'exploitation basculent tous de \code{VULNERABLE} à \code{BLOCKED}.
 
-En matière de couverture et de risques résiduels, la suite de tests couvre les vulnérabilités applicatives critiques, les contrôles RBAC, l'isolation des conteneurs et l'authentification du registre. Deux risques résiduels subsistent néanmoins dans le périmètre actuel du laboratoire local : les 60 CVE critiques ou élevées encore présentes dans l'image \code{python:3.12-slim} proviennent des paquets système Debian amont (qui pourraient être réduites par une image distroless ou Alpine dédiée), et les communications internes sur \code{localhost} s'effectuent en HTTP simple sans chiffrement TLS. Ces deux points font l'objet de propositions concrètes dans la section suivante.
+En matière de couverture et de risques résiduels, la suite de tests couvre les vulnérabilités applicatives critiques exécutées à chaud, les contrôles RBAC, l'isolation des conteneurs et l'authentification du registre. Deux limites subsistent néanmoins dans le périmètre local du laboratoire~: les 6 vulnérabilités résiduelles de sévérité moyenne ou basse présentes dans les paquets amont de l'image Alpine, ainsi que le transit en HTTP simple sans chiffrement TLS sur \code{localhost}. Ces deux points font l'objet de propositions concrètes dans la section suivante.
 \newpage

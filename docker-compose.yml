@@ -59,6 +59,23 @@ services:
         aliases:
           - registry
 
+  app-vuln:
+    build: ./app/vulnerable
+    image: lab/flask-shop:vulnerable
+    container_name: lab-app-vuln
+    profiles: ["vulnerable"]
+    ports:
+      - "5001:5001"
+    networks:
+      devsecops-net:
+        aliases:
+          - app
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5001/health')"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+
   # ---------------- HARDENED PROFILE ----------------
   jenkins-hardened:
     image: jenkins/jenkins:lts-jdk17
@@ -103,6 +120,30 @@ services:
       devsecops-net:
         aliases:
           - registry
+
+  app-hardened:
+    build: ./app/hardened
+    image: lab/flask-shop:hardened
+    container_name: lab-app-hardened
+    profiles: ["hardened"]
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    read_only: true
+    tmpfs:
+      - /tmp
+    ports:
+      - "5001:5001"
+    networks:
+      devsecops-net:
+        aliases:
+          - app
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5001/health')"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
 
 networks:
   devsecops-net:

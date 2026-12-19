@@ -33,7 +33,7 @@ BF-05 & Application cible & Exposer \code{/health}, \code{/search} et \code{/pin
 \rowcolor{rowgray}
 BF-06 & Audit automatisé & Exécuter Gitleaks, Semgrep et Trivy (FS et image) & Haute & Auditeur \\
 \hline
-BF-07 & Vérification posture & Tester les 4 scénarios et générer \code{summary.json} & Haute & Auditeur \\
+BF-07 & Sondes d'attaque & Exécuter les 7 scénarios et émettre \code{events.jsonl} & Haute & Auditeur \\
 \hline
 \rowcolor{rowgray}
 BF-08 & Quality Gates CI/CD & Bloquer la publication si un seuil de sécurité échoue & Moyenne & Développeur \\
@@ -41,7 +41,7 @@ BF-08 & Quality Gates CI/CD & Bloquer la publication si un seuil de sécurité �
 BF-09 & Comparaison chiffrée & Agréger \code{before}/\code{after} en Markdown et LaTeX & Haute & Auditeur \\
 \hline
 \rowcolor{rowgray}
-BF-10 & Tableau de bord web & Afficher métriques, preuves masquées et services live & Moyenne & Auditeur / Jury \\
+BF-10 & Établi Purple-Team & Triage complet, chaîne d'attaque, playbooks et diffs & Moyenne & Auditeur / Jury \\
 \hline
 \end{tabular}
 \end{table}
@@ -98,7 +98,7 @@ Administrateur DevSecOps & Déploiement et durcissement & Démarre les profils D
 \rowcolor{rowgray}
 Développeur & Livraison applicative & Modifie le code de \texttt{flask-shop}, pousse ses commits sur \texttt{main} ou \texttt{hardened} et déclenche les pipelines CI/CD \\
 \hline
-Auditeur Sécurité & Évaluation et validation & Lance les scanners statiques et SCA, vérifie les quatre scénarios d'attaque, génère la comparaison et consulte le tableau de bord \\
+Auditeur Sécurité & Évaluation et validation & Lance les scanners statiques et SCA, vérifie les sept scénarios d'attaque, génère la comparaison et consulte l'établi défensif \\
 \hline
 \end{tabular}
 \end{table}
@@ -190,9 +190,12 @@ Le Tableau~\ref{tab:services-ports} résume les caractéristiques techniques et 
 \code{lab-registry-hardened} & \code{registry:2} & \code{5050 -> 5000} & \code{hardened} : authentification \code{htpasswd} \\
 \hline
 \rowcolor{rowgray}
-\code{flask-shop} & \code{python:3.12-slim} & \code{5001 -> 5001} & Application cible Flask + Gunicorn + SQLite \\
+\code{lab-app-vuln} & \code{python:3.9-buster} & \code{5001 -> 5001} & \code{vulnerable}~: Flask debug, SQLi, CMDi, root \\
 \hline
-\code{dashboard} & Python 3 stdlib & \code{8090} & Tableau de bord local de démonstration \\
+\code{lab-app-hardened} & \code{python:3.12-alpine} & \code{5001 -> 5001} & \code{hardened}~: Gunicorn, non-root, \code{read_only} \\
+\hline
+\rowcolor{rowgray}
+\code{dashboard} & Python 3 stdlib & \code{8090} & Établi d'analyse défensive Purple-Team \\
 \hline
 \end{tabular}
 \end{table}
@@ -220,7 +223,7 @@ L'application cible \texttt{flask-shop} s'appuie sur une base relationnelle lég
 \end{tabular}
 \end{table}
 
-En complément de la base SQLite applicative, les résultats de chaque campagne d'audit sont persistés sous forme de fichiers JSON normalisés dans \code{evidence/before/} et \code{evidence/after/} : \code{gitleaks.json}, \code{semgrep.json}, \code{trivy-fs.json}, \code{trivy-image.json}, \code{posture.json} et \code{checks/summary.json}. Ce format ouvert permet à la fois la génération automatisée des tableaux du rapport par \code{scripts/compare.py} et l'alimentation directe de l'API \code{/api/state} du tableau de bord web.
+En complément de la base SQLite applicative, les résultats de chaque campagne d'audit sont persistés sous forme de fichiers JSON et JSONL normalisés dans \code{evidence/before/} et \code{evidence/after/}~: \code{gitleaks.json}, \code{semgrep.json}, \code{trivy-fs.json}, \code{trivy-image.json}, \code{posture.json}, \code{checks/summary.json} ainsi que le journal d'événements d'attaque \code{attacks/events.jsonl} (enrichi des balises OWASP CI/CD, MITRE ATT\&CK, transcriptions HTTP masquées et journaux de conteneurs corrélés) et le benchmark d'images \code{evidence/image-benchmark.json}. Ce format ouvert alimente à la fois la génération automatisée des tableaux par \code{scripts/compare.py} et les endpoints REST de l'établi défensif (\code{/api/state}, \code{/api/findings}, \code{/api/attacks}, \code{/api/playbooks} et \code{/api/diffs}).
 
 \section{Conclusion}
 Dans ce chapitre, nous avons formalisé les dix besoins fonctionnels et les six exigences non fonctionnelles qui encadrent notre laboratoire DevSecOps. La modélisation UML complète, appuyée sur des diagrammes de cas d'utilisation, de classes, de séquence et d'activité, a permis d'aligner strictement la conception sur les composants réellement déployés. L'architecture réseau Docker Compose et le schéma de la base SQLite offrent désormais un socle précis pour présenter, dans le chapitre suivant, la réalisation technique et les interfaces opérationnelles de la plateforme.

@@ -1,80 +1,71 @@
 \chaptertitle{Chapitre 3}{Réalisation et Interfaces}
 
 \section{Introduction}
-Dans ce troisième chapitre, nous présentons la mise en œuvre concrète du laboratoire DevSecOps ainsi que l'ensemble des interfaces réalisées et déployées. Nous exposons d'abord l'environnement technique et les mécanismes clés de durcissement appliqués au code applicatif, aux conteneurs Docker, au serveur Jenkins et au registre d'images. Nous détaillons ensuite douze écrans réels capturés sur la plateforme en fonctionnement, regroupés par espace fonctionnel : le tableau de bord web de démonstration, la forge Git Gitea, le contrôleur Jenkins avant puis après durcissement, et l'API cible \texttt{flask-shop}. Pour chaque interface, nous précisons la route d'accès, les utilisateurs cibles, les informations affichées, les actions possibles et les règles de sécurité appliquées.
+Dans ce troisième chapitre, nous présentons la mise en œuvre concrète du laboratoire DevSecOps ainsi que l'ensemble des interfaces réalisées et déployées. Nous exposons d'abord l'environnement technique, les mécanismes clés de durcissement appliqués au code applicatif, à l'image Docker multi-étapes Alpine, au serveur Jenkins et au registre d'images, ainsi que le moteur de télémétrie d'attaque JSONL. Nous détaillons ensuite onze écrans réels capturés sur la plateforme en fonctionnement, regroupés par espace fonctionnel~: l'établi web d'analyse défensive Purple-Team (six vues en français couvrant la chaîne d'attaque, l'inspecteur d'attaques, le playbook défenseur, l'explorateur de vulnérabilités, les diffs de remédiation et le thème sombre), la forge Git Gitea, le contrôleur Jenkins avant puis après durcissement, et l'API cible \code{flask-shop}. Pour chaque interface, nous précisons la route d'accès, les utilisateurs cibles, les informations affichées, les actions possibles et les règles de sécurité appliquées.
 
 \section{Environnement de réalisation et mesures de durcissement}
-La plateforme a été développée et validée dans un environnement conteneurisé orchestré par Docker Compose et piloté par un fichier \texttt{Makefile} unifié. Afin d'assurer une exécution fluide aussi bien sous Linux que sous Windows via Git Bash, un fichier \texttt{.gitattributes} fixe les fins de ligne LF pour tous les scripts Shell, et le script \texttt{scripts/audit.sh} applique une conversion portable des chemins hôtes tout en exécutant Gitleaks, Semgrep et Trivy FS en parallèle.
+La plateforme a été développée et validée dans un environnement conteneurisé orchestré par Docker Compose et piloté par un fichier \code{Makefile} unifié. Afin d'assurer une exécution fluide aussi bien sous Linux que sous Windows via Git Bash, un fichier \code{.gitattributes} fixe les fins de ligne LF pour tous les scripts Shell, et le script \code{scripts/audit.sh} applique une conversion portable des chemins hôtes tout en exécutant Gitleaks, Semgrep et Trivy FS en parallèle. Les deux versions de l'application cible (\code{lab-app-vuln} et \code{lab-app-hardened}) sont désormais intégrées directement dans les profils Docker Compose sur le port \code{5001}, permettant d'exécuter les attaques applicatives à chaud aux côtés des contrôles d'infrastructure CI/CD.
 
-Sur le plan du durcissement applicatif, l'application \texttt{app/hardened/app.py} élimine la vulnérabilité d'injection SQL de la route \texttt{/search} en substituant la concaténation directe de chaînes par une requête paramétrée SQLite (\texttt{WHERE name LIKE ?}). La route \texttt{/ping}, initialement exposée à une injection de commande OS via \texttt{subprocess} en mode shell, valide désormais l'adresse fournie avec le module standard \texttt{ipaddress} puis vérifie la joignabilité par une connexion TCP native (\texttt{socket.create\_connection}) sans aucun appel de sous-processus système. Les dépendances Python non utilisées ont été retirées de \texttt{requirements.txt}, et le \texttt{Dockerfile} repose sur \texttt{python:3.12-slim} avec le serveur WSGI Gunicorn exécuté sous l'utilisateur non privilégié \texttt{appuser}.
+Sur le plan du durcissement applicatif et conteneur, l'application \code{app/hardened/app.py} élimine la vulnérabilité d'injection SQL de la route \code{/search} en substituant la concaténation directe de chaînes par une requête paramétrée SQLite (\code{WHERE name LIKE ?}). La route \code{/ping}, initialement exposée à une injection de commande OS via \code{subprocess} en mode shell et à une faille SSRF vers des adresses internes, valide désormais l'adresse fournie avec le module standard \code{ipaddress}, restreint strictement la cible aux adresses de bouclage, puis vérifie la joignabilité par une connexion TCP native (\code{socket.create_connection}) sans aucun appel de sous-processus système. Les dépendances Python inutilisées ont été retirées de \code{requirements.txt}, et un benchmark automatisé (\code{scripts/benchmark_images.sh}) a comparé \code{python:3.12-slim}, \code{gcr.io/distroless/python3-debian12:nonroot} et \code{python:3.12-alpine}~: cette dernière a été retenue dans un \code{Dockerfile} multi-étapes appliquant \code{apk upgrade --no-cache}, supprimant les outils de build (\code{pip}, \code{wheel}, \code{setuptools}) de l'image finale et exécutant Gunicorn sous l'utilisateur non privilégié \code{appuser} avec système de fichiers en lecture seule (\code{read_only: true}, \code{cap_drop: ALL}, \code{no-new-privileges:true}).
 
-Sur le plan de l'infrastructure, le script \texttt{infra/jenkins/init-hardened.groovy} applique une initialisation en deux temps compatible avec la sérialisation XStream de Jenkins : il enregistre d'abord une stratégie authentifiée refusant la lecture anonyme, puis active en mémoire, deux secondes après la fin du démarrage, une liste de contrôle d'accès (ACL) de moindre privilège. Cette politique accorde à l'administrateur les droits complets, limite le compte \texttt{dev-user} aux seules permissions de lecture et d'exécution de jobs (\texttt{Jenkins.READ}, \texttt{Item.READ}, \texttt{Item.BUILD}, \texttt{Item.WORKSPACE}), et refuse toute exécution sur la Script Console (\texttt{HTTP 403}). Parallèlement, le conteneur \texttt{lab-jenkins-hardened} s'exécute sous l'UID \texttt{1000:1000} avec \texttt{cap\_drop: ALL}, \texttt{no-new-privileges:true} et sans aucun montage de \texttt{/var/run/docker.sock}, tandis que le registre Docker active l'authentification \texttt{htpasswd}.
+Sur le plan de l'infrastructure et de la télémétrie, le script \code{infra/jenkins/init-hardened.groovy} applique une initialisation en deux temps compatible avec la sérialisation XStream de Jenkins~: il enregistre d'abord une stratégie authentifiée refusant la lecture anonyme, puis active en mémoire, deux secondes après la fin du démarrage, une liste de contrôle d'accès (ACL) de moindre privilège. Cette politique accorde à l'administrateur les droits complets, limite le compte \code{dev-user} aux seules permissions de lecture et d'exécution de jobs (\code{Jenkins.READ}, \code{Item.READ}, \code{Item.BUILD}, \code{Item.WORKSPACE}), et refuse toute exécution sur la Script Console (\code{HTTP 403}). Parallèlement, le conteneur \code{lab-jenkins-hardened} s'exécute sous l'UID \code{1000:1000} avec \code{cap_drop: ALL}, \code{no-new-privileges:true} et sans aucun montage de \code{/var/run/docker.sock}, tandis que le registre Docker active l'authentification \code{htpasswd}. Enfin, le script \code{scripts/checks/run_checks.sh} délègue l'exécution des sept sondes (\code{CICD-01} à \code{CICD-04} et \code{APP-01} à \code{APP-03}) au module \code{scripts/checks/run_attacks.py}, qui masque automatiquement les jetons sensibles, corrèle chaque requête aux journaux \code{docker logs} correspondants et écrit les preuves structurées dans \code{evidence/<phase>/attacks/events.jsonl}.
 
-\section{Interfaces du tableau de bord DevSecOps}
-Le tableau de bord local constitue le point d'entrée privilégié pour l'auditeur de sécurité et les membres du jury. Servi sur \code{http://127.0.0.1:8090}, il agrège l'état temps réel des conteneurs et l'ensemble des preuves JSON produites lors des campagnes d'audit.
+\section{Interfaces de l'établi d'analyse défensive Purple-Team}
+L'établi d'analyse défensive local constitue le point d'entrée privilégié pour l'auditeur de sécurité et les membres du jury. Servi sur \code{http://127.0.0.1:8090} par \code{dashboard/server.py} (sans aucune troncature des résultats), il expose les endpoints \code{/api/state}, \code{/api/findings}, \code{/api/attacks}, \code{/api/playbooks} et \code{/api/diffs} dans une interface française épurée orientée triage défensif.
 
 \begin{figure}[H]
   \centering
-  \includegraphics[width=0.85\textwidth]{images/01-dashboard-overview.png}
-  \caption{Vue d'ensemble du tableau de bord DevSecOps et des indicateurs Avant/Après}
-  \label{fig:dash-overview}
+  \includegraphics[width=0.88\textwidth]{images/01-dashboard-killchain.png}
+  \caption{Vue Chaîne d'attaque et verrous de l'établi d'analyse défensive Purple-Team}
+  \label{fig:dash-killchain}
 \end{figure}
 
-La Figure~\ref{fig:dash-overview} présente la page d'accueil du tableau de bord accessible à l'adresse \code{http://127.0.0.1:8090/}. Destinée à l'auditeur et au jury lors de la soutenance, cette vue regroupe dans sa partie supérieure la barre d'état temps réel des services du laboratoire (Gitea sur le port 3030, Jenkins sur le port 8085 et le Registry sur le port 5050), indiquant par une pastille de couleur si chaque service répond aux sondes HTTP effectuées par le serveur Python. Sous cet en-tête, les cartes d'indicateurs clés affichent la comparaison directe entre la phase initiale et la phase durcie à l'aide de barres de progression proportionnelles : les secrets passent de 1 à 0, les alertes Semgrep de 7 à 0, les CVE critiques et élevées des dépendances de 12 à 0, et celles de l'image Docker de 432 à 60. L'utilisateur peut déclencher une actualisation manuelle des données via le bouton de rafraîchissement qui interroge l'endpoint \code{/api/state}.
+La Figure~\ref{fig:dash-killchain} présente la vue d'accueil de l'établi accessible sur \code{http://127.0.0.1:8090/}. Destinée à l'auditeur et au jury lors de la soutenance, cette page rassemble dans sa barre supérieure l'état temps réel des quatre services du laboratoire (Gitea sur \code{:3030}, Jenkins sur \code{:8085}, Registry sur \code{:5050} et Flask sur \code{:5001}) ainsi que la navigation entre les quatre vues de triage. Sous l'en-tête, les indicateurs clés affichent la réduction mesurée entre la phase vulnérable et la phase durcie~: les secrets passent de 1 à 0, les alertes Semgrep de 7 à 0, les CVE critiques et élevées des dépendances de 12 à 0, et celles de l'image Docker de 432 à 0. La section principale modélise la chaîne d'attaque complète reliant l'exposition des secrets, l'abus RBAC Jenkins, l'évasion via \code{docker.sock}, l'empoisonnement du registre et les failles applicatives Flask, en identifiant précisément les verrous activés dans le profil durci.
 
 \begin{figure}[H]
   \centering
-  \includegraphics[width=0.85\textwidth]{images/02-dashboard-scenarios.png}
-  \caption{Matrice comparative des quatre scénarios contrôlés de compromission}
-  \label{fig:dash-scenarios}
+  \includegraphics[width=0.88\textwidth]{images/02-dashboard-attacks.png}
+  \caption{Inspecteur d'attaques avec transcription HTTP masquée et journaux de conteneur corrélés}
+  \label{fig:dash-attacks}
 \end{figure}
 
-La Figure~\ref{fig:dash-scenarios} met en évidence la section dédiée aux quatre scénarios contrôlés de compromission, toujours sur la route principale \code{http://127.0.0.1:8090/}. Cet espace s'adresse aux évaluateurs souhaitant vérifier immédiatement l'efficacité des remédiations sur les vecteurs d'attaque critiques. Chaque carte associe l'intitulé du scénario (fuite de secrets, abus RBAC sur la Script Console, exposition de \code{docker.sock} et registre anonyme) à son verdict avant durcissement (\code{VULNERABLE}) et après durcissement (\code{BLOCKED}). La règle métier appliquée côté serveur impose une lecture stricte des fichiers \code{checks/summary.json} afin de garantir qu'aucun verdict bloqué ne soit affiché sans preuve validée.
+La Figure~\ref{fig:dash-attacks} illustre l'onglet \textit{Inspecteur d'attaques} alimenté par l'endpoint \code{/api/attacks} à partir des journaux \code{attacks/events.jsonl}. Conçu pour l'analyste SOC et l'auditeur, cet écran présente la chronologie complète des quatorze exécutions de sondes (sept en phase avant, sept en phase après), filtrables par phase, verdict ou tactique MITRE ATT\&CK. L'ouverture d'un événement, ici la sonde d'injection SQL \code{APP-01} sur la phase vulnérable, déploie la requête exacte (avec masquage automatique des identifiants), le statut et le corps HTTP brut retourné par \code{lab-app-vuln}, ainsi que l'extrait corrélé des journaux du conteneur et le contrôle défensif qui neutralise l'attaque en phase durcie.
 
 \begin{figure}[H]
   \centering
-  \includegraphics[width=0.85\textwidth]{images/03-dashboard-semgrep.png}
-  \caption{Explorateur de preuves : onglet d'analyse statique SAST (Semgrep)}
-  \label{fig:dash-semgrep}
+  \includegraphics[width=0.88\textwidth]{images/03-dashboard-playbook.png}
+  \caption{Tiroir Playbook Défenseur affichant impact, règle de détection Sigma et remédiation}
+  \label{fig:dash-playbook}
 \end{figure}
 
-La Figure~\ref{fig:dash-semgrep} illustre l'explorateur de preuves sur l'onglet Semgrep. Conçu pour l'auditeur et le développeur, cet écran détaille les sept alertes SAST remontées dans \code{app/vulnerable/app.py} (injection SQL, injection de commande système, mode debug actif et liaison réseau non restreinte) en regard de l'état vierge obtenu sur \code{app/hardened/app.py}. Pour chaque constat, l'interface affiche l'identifiant de la règle Semgrep, le fichier concerné, le numéro de ligne et la sévérité associée, permettant de tracer précisément chaque correction effectuée dans le code Python.
+La Figure~\ref{fig:dash-playbook} montre le tiroir latéral \textit{Playbook Défenseur} ouvert sur le scénario \code{CICD-02} (abus RBAC sur la Script Console Jenkins \code{/scriptText}). Accessible depuis n'importe quel maillon de la chaîne d'attaque ou ligne de l'inspecteur, ce panneau fournit au défenseur trois informations opérationnelles issues de \code{/api/playbooks}~: le rayon d'impact de la vulnérabilité, une signature de détection prête à l'emploi de type Sigma ou Falco ciblant les traces d'exploitation, et l'extrait exact de remédiation issu du dépôt.
 
 \begin{figure}[H]
   \centering
-  \includegraphics[width=0.85\textwidth]{images/04-dashboard-gitleaks.png}
-  \caption{Explorateur de preuves : onglet de détection de secrets (Gitleaks)}
-  \label{fig:dash-gitleaks}
+  \includegraphics[width=0.88\textwidth]{images/04-dashboard-vulns.png}
+  \caption{Explorateur de vulnérabilités sans troncature avec filtres de sévérité, correctif et scanner}
+  \label{fig:dash-vulns}
 \end{figure}
 
-La Figure~\ref{fig:dash-gitleaks} affiche l'onglet Gitleaks de l'explorateur de preuves. Destiné aux responsables sécurité, ce panneau présente la fuite détectée dans le fichier \texttt{.env.bak} de la branche vulnérable ainsi que la disparition totale d'alerte sur la branche durcie. Conformément à notre règle de sécurité BNF-01, le serveur \texttt{dashboard/server.py} applique systématiquement une fonction de masquage qui remplace la partie centrale de toute chaîne sensible par des astérisques avant la sérialisation JSON, évitant ainsi toute réexposition accidentelle de secret à l'écran lors d'une démonstration publique.
+La Figure~\ref{fig:dash-vulns} présente l'onglet \textit{Explorateur de vulnérabilités} alimenté par \code{/api/findings}. Contrairement à un simple compteur agrégé, cette vue normalise l'intégralité des constats Gitleaks, Semgrep et Trivy (FS et image) sans aucune troncature côté serveur. L'utilisateur peut rechercher par identifiant CVE ou chemin de fichier, et combiner des filtres par phase (avant ou après), niveau de sévérité, scanner et caractère corrigeable (présence d'une version corrigée \code{FixedVersion}). Conformément à l'exigence BNF-01, toute valeur sensible remontée par Gitleaks est systématiquement masquée avant sérialisation JSON.
 
 \begin{figure}[H]
   \centering
-  \includegraphics[width=0.85\textwidth]{images/05-dashboard-trivy.png}
-  \caption{Explorateur de preuves : onglet d'analyse SCA et conteneurs (Trivy)}
-  \label{fig:dash-trivy}
+  \includegraphics[width=0.88\textwidth]{images/05-dashboard-diffs.png}
+  \caption{Vue Correctifs affichant les diffs unifiés Avant/Après générés depuis le dépôt}
+  \label{fig:dash-diffs}
 \end{figure}
 
-La Figure~\ref{fig:dash-trivy} correspond à l'onglet Trivy de l'explorateur de preuves. Il synthétise pour l'administrateur DevSecOps la répartition des vulnérabilités par niveau de sévérité (Critique, Élevée, Moyenne et Basse) sur les dépendances Python (\texttt{trivy fs}) et sur l'image Docker (\texttt{trivy image}). L'utilisateur observe immédiatement la chute des CVE critiques et élevées de 12 à 0 sur les dépendances applicatives après la mise à jour de Flask, Werkzeug et Jinja2 et le retrait des bibliothèques inutilisées, ainsi que la réduction massive du volume global de vulnérabilités système grâce à la migration de \texttt{python:3.9-buster} vers \texttt{python:3.12-slim}.
+La Figure~\ref{fig:dash-diffs} illustre l'onglet \textit{Correctifs (Diffs)}, qui interroge l'endpoint \code{/api/diffs} pour calculer à la volée, via le module standard \code{difflib}, les différences exactes entre les fichiers vulnérables et durcis du laboratoire (\code{app.py}, \code{Dockerfile}, \code{requirements.txt}, \code{Jenkinsfile} et scripts Groovy d'initialisation). Cette vue permet au développeur et au jury de relier immédiatement chaque vulnérabilité corrigée aux lignes de code et de configuration effectivement modifiées.
 
 \begin{figure}[H]
   \centering
-  \includegraphics[width=0.85\textwidth]{images/06-dashboard-posture.png}
-  \caption{Explorateur de preuves : onglet de posture infrastructurelle et guide de démonstration}
-  \label{fig:dash-posture}
-\end{figure}
-
-La Figure~\ref{fig:dash-posture} présente l'onglet Posture accompagné du guide de démonstration intégré. Cette vue rassemble les codes HTTP mesurés en direct par \texttt{scripts/audit.sh} : l'accès anonyme au registre passe de \texttt{200} à \texttt{401}, l'API anonyme Jenkins de \texttt{200} à \texttt{403}, l'accès de \texttt{dev-user} à \texttt{/scriptText} de \texttt{200} à \texttt{403}, et l'indicateur de montage de \texttt{docker.sock} passe de vrai à faux. Sous le tableau de posture, le guide interactif fournit les commandes Make copiables en un clic pour rejouer chaque étape du laboratoire devant le jury.
-
-\begin{figure}[H]
-  \centering
-  \includegraphics[width=0.85\textwidth]{images/07-dashboard-dark.png}
-  \caption{Tableau de bord DevSecOps affiché en thème sombre}
+  \includegraphics[width=0.88\textwidth]{images/06-dashboard-dark.png}
+  \caption{Établi d'analyse défensive Purple-Team affiché en thème sombre}
   \label{fig:dash-dark}
 \end{figure}
 
-La Figure~\ref{fig:dash-dark} démontre la prise en charge du thème sombre sur la même route \code{http://127.0.0.1:8090/}. Un bouton de bascule situé dans la barre supérieure permet à l'utilisateur d'alterner instantanément entre le mode clair et le mode sombre afin d'adapter le contraste aux conditions de projection en salle. La préférence choisie est mémorisée localement dans le navigateur via \code{localStorage} sans solliciter le serveur.
+La Figure~\ref{fig:dash-dark} démontre la prise en charge du thème sombre sur la même route \code{http://127.0.0.1:8090/}. Un bouton de bascule situé dans la barre supérieure permet à l'utilisateur d'alterner instantanément entre le mode clair éditorial et le mode sombre afin d'adapter le contraste aux conditions de projection en salle. La préférence choisie est mémorisée localement dans le navigateur via \code{localStorage} sans solliciter le serveur.
 
 \section{Interfaces de la forge Git Gitea}
 La forge Gitea, accessible sur \code{http://127.0.0.1:3030}, héberge le dépôt \code{labadmin/flask-shop} initialisé automatiquement par \code{scripts/bootstrap.sh} avec deux branches distinctes reflétant les deux états de l'application.
@@ -125,8 +116,8 @@ La Figure~\ref{fig:jenkins-hardened} montre exactement la même route \code{http
   \label{fig:flask-hardened}
 \end{figure}
 
-La Figure~\ref{fig:flask-hardened} illustre enfin l'API cible \code{flask-shop} durcie exécutée dans son conteneur \code{python:3.12-slim} derrière Gunicorn sur la route \code{http://127.0.0.1:5001/search?q=Laptop}. Destinée aux utilisateurs et aux tests fonctionnels de l'application, cette route renvoie au format JSON l'enregistrement correspondant issu de la base SQLite (\code{[1, "Laptop", 999.99]}). Toute charge utile d'injection SQL transmise dans le paramètre \code{q} est désormais traitée comme une simple valeur littérale par la requête paramétrée, retournant une liste vide sans erreur ni fuite de données.
+La Figure~\ref{fig:flask-hardened} illustre enfin l'API cible \code{flask-shop} durcie exécutée dans son conteneur multi-étapes \code{python:3.12-alpine} derrière Gunicorn sur la route \code{http://127.0.0.1:5001/search?q=Laptop}. Destinée aux utilisateurs et aux tests fonctionnels de l'application, cette route renvoie au format JSON l'enregistrement correspondant issu de la base SQLite (\code{[1, "Laptop", 999.99]}). Toute charge utile d'injection SQL transmise dans le paramètre \code{q} est désormais traitée comme une simple valeur littérale par la requête paramétrée, retournant une liste vide sans erreur ni fuite de données.
 
 \section{Conclusion}
-Dans ce chapitre, nous avons présenté la mise en œuvre technique de la plateforme DevSecOps et détaillé les mesures de durcissement appliquées à l'application cible, aux images Docker, au serveur Jenkins et au registre privé. Les douze écrans réels commentés ont permis de parcourir l'ensemble des espaces opérationnels, depuis le tableau de bord d'analyse jusqu'aux interfaces de Gitea, de Jenkins et de l'API Flask. Le chapitre suivant présente la campagne complète de tests unitaires, fonctionnels et de sécurité validant quantitativement les résultats obtenus.
+Dans ce chapitre, nous avons présenté la mise en œuvre technique de la plateforme DevSecOps et détaillé les mesures de durcissement appliquées à l'application cible, à l'image multi-étapes Alpine, au serveur Jenkins, au registre privé et au moteur de télémétrie JSONL. Les onze écrans réels commentés ont permis de parcourir l'ensemble des espaces opérationnels, depuis l'établi d'analyse défensive Purple-Team jusqu'aux interfaces de Gitea, de Jenkins et de l'API Flask. Le chapitre suivant présente la campagne complète de tests unitaires, le benchmark d'images minimales et la validation quantitative des sept scénarios de sécurité.
 \newpage

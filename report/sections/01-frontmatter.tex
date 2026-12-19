@@ -59,9 +59,9 @@ Nous remercions enfin les membres du jury qui ont accepté d'évaluer ce travail
 
 L'adoption généralisée des pratiques d'intégration et de déploiement continus (CI/CD) accélère considérablement la livraison logicielle, mais concentre des privilèges critiques autour du code source, des secrets d'accès, des moteurs d'exécution et des registres de conteneurs. Une chaîne CI/CD mal configurée devient ainsi un point d'entrée privilégié permettant la compromission de l'ensemble de la chaîne d'approvisionnement logicielle.
 
-Dans le cadre de ce Projet de Fin d'Année, nous avons conçu et déployé un laboratoire DevSecOps entièrement reproductible reposant sur Docker Compose et articulé autour de deux profils mutuellement exclusifs : un profil vulnérable reproduisant des failles réalistes et un profil durci intégrant des mécanismes de défense en profondeur. L'infrastructure rassemble une forge Git locale (Gitea), un serveur d'automatisation (Jenkins), un registre d'images Docker privé, une application cible Python/Flask adossée à SQLite, ainsi qu'un tableau de bord web de démonstration.
+Dans le cadre de ce Projet de Fin d'Année, nous avons conçu et déployé un laboratoire DevSecOps entièrement reproductible reposant sur Docker Compose et articulé autour de deux profils mutuellement exclusifs~: un profil vulnérable reproduisant des failles réalistes et un profil durci intégrant des mécanismes de défense en profondeur. L'infrastructure rassemble une forge Git locale (Gitea), un serveur d'automatisation (Jenkins), un registre d'images Docker privé, une application cible Python/Flask conteneurisée adossée à SQLite, ainsi qu'un établi d'analyse défensive Purple-Team local.
 
-Notre démarche combine une analyse automatisée par des outils standards du marché (Gitleaks pour les secrets, Semgrep pour l'analyse statique SAST, Trivy pour les vulnérabilités des dépendances et des images) avec la vérification contrôlée de quatre scénarios d'attaque : fuite de secrets, abus de permissions RBAC via la Script Console Jenkins, exposition du socket Docker et accès anonyme au registre. Les mesures comparatives confirment une réduction drastique de la surface d'attaque : les secrets détectés passent de 1 à 0, les alertes Semgrep de 7 à 0, les vulnérabilités critiques et élevées des dépendances Python de 12 à 0, et l'ensemble des quatre scénarios d'exploitation passe du statut vulnérable au statut bloqué.
+Notre démarche combine une analyse automatisée par des outils standards du marché (Gitleaks pour les secrets, Semgrep pour l'analyse statique SAST, Trivy pour les vulnérabilités des dépendances et des images, complété par un benchmark d'images minimales) avec la vérification contrôlée de sept scénarios d'attaque générant une télémétrie structurée au format JSONL~: quatre vecteurs CI/CD (fuite de secrets, abus RBAC sur la Script Console Jenkins, exposition du socket Docker et registre anonyme) et trois vecteurs applicatifs exécutés à chaud sur Flask (injection SQL, injection de commandes système et SSRF). Les mesures comparatives confirment une réduction drastique de la surface d'attaque~: les secrets détectés passent de 1 à 0, les alertes Semgrep de 7 à 0, les vulnérabilités critiques et élevées des dépendances Python de 12 à 0, celles de l'image Docker de 432 à 0 grâce à la migration multi-étapes vers \code{python:3.12-alpine}, et les sept scénarios basculent tous du statut vulnérable au statut bloqué.
 
 \vspace{0.6cm}
 \textbf{Mots-clés~:} DevSecOps, CI/CD, Audit de sécurité, Jenkins, Gitea, Docker, RBAC, SAST, SCA, Gitleaks, Semgrep, Trivy.
@@ -80,9 +80,9 @@ Notre démarche combine une analyse automatisée par des outils standards du mar
 
 Modern Continuous Integration and Continuous Delivery (CI/CD) pipelines have become central to software engineering, yet they concentrate high-value privileges including source code access, credentials, container runtimes, and artifact registries. When deployed without strict security controls, these platforms expose organizations to severe software supply chain compromises.
 
-This third-year engineering project delivers a reproducible DevSecOps penetration testing laboratory built with Docker Compose and organized into two mutually exclusive profiles: a baseline vulnerable stack and a hardened stack. The environment combines a self-hosted Git forge (Gitea), a CI/CD controller (Jenkins configured via Groovy initialization scripts), a private Docker Registry, a target Python/Flask web service backed by SQLite, and a lightweight web dashboard for live demonstration and evidence inspection.
+This third-year engineering project delivers a reproducible DevSecOps penetration testing laboratory built with Docker Compose and organized into two mutually exclusive profiles: a baseline vulnerable stack and a hardened stack. The environment combines a self-hosted Git forge (Gitea), a CI/CD controller (Jenkins configured via Groovy initialization scripts), a private Docker Registry, a containerized Python/Flask target service backed by SQLite, and a local Purple-Team defensive analysis workbench for live triage and evidence inspection.
 
-The security assessment pairs automated open-source scanners (Gitleaks for secret detection, Semgrep for static application security testing, and Trivy for software composition and container image scanning) with four controlled attack scenarios covering credential leakage, Jenkins RBAC privilege escalation through the Script Console, host Docker socket exposure, and unauthenticated registry access. Quantitative before-and-after measurements confirm the effectiveness of the remediation: exposed secrets drop from 1 to 0, Semgrep findings from 7 to 0, Critical and High Python dependency CVEs from 12 to 0, and all four attack scenarios transition from vulnerable to blocked.
+The security assessment pairs automated open-source scanners (Gitleaks for secret detection, Semgrep for static application security testing, and Trivy for software composition, container image scanning, and minimal base-image benchmarking) with seven controlled attack scenarios emitting structured JSONL telemetry: four CI/CD vectors (credential leakage, Jenkins RBAC abuse on the Script Console, host Docker socket exposure, and unauthenticated registry access) and three runtime Flask probes (SQL injection, OS command injection, and SSRF). Quantitative before-and-after measurements confirm the effectiveness of the remediation: exposed secrets drop from 1 to 0, Semgrep findings from 7 to 0, Critical and High Python dependency CVEs from 12 to 0, Critical and High container image CVEs from 432 to 0 through a multi-stage \code{python:3.12-alpine} build, and all seven attack scenarios transition from vulnerable to blocked.
 
 \vspace{0.6cm}
 \textbf{Keywords:} DevSecOps, CI/CD, Security Audit, Jenkins, Gitea, Docker, RBAC, SAST, SCA, Gitleaks, Semgrep, Trivy.
@@ -152,22 +152,27 @@ IIR & Ingénierie Informatique et Réseaux \\
 \rowcolor{rowgray}
 JSON & JavaScript Object Notation \\
 \hline
+JSONL & JSON Lines (Flux d'événements JSON structurés ligne par ligne) \\
+\hline
+\rowcolor{rowgray}
 OWASP & Open Worldwide Application Security Project \\
 \hline
-\rowcolor{rowgray}
 PFA & Projet de Fin d'Année \\
 \hline
+\rowcolor{rowgray}
 RBAC & Role-Based Access Control (Contrôle d'accès basé sur les rôles) \\
 \hline
-\rowcolor{rowgray}
 SAST & Static Application Security Testing (Analyse statique de sécurité applicative) \\
 \hline
+\rowcolor{rowgray}
 SBOM & Software Bill of Materials (Nomenclature logicielle) \\
 \hline
-\rowcolor{rowgray}
 SCA & Software Composition Analysis (Analyse de composition logicielle) \\
 \hline
+\rowcolor{rowgray}
 SQLi & Structured Query Language Injection (Injection SQL) \\
+\hline
+SSRF & Server-Side Request Forgery (Falsification de requête côté serveur) \\
 \hline
 \rowcolor{rowgray}
 TLS & Transport Layer Security \\

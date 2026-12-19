@@ -26,12 +26,26 @@ def count_trivy(path: Path):
     return counts
 
 
+def count_trivy_fixable(path: Path):
+    data = load_json(path)
+    counts = {"CRITICAL": 0, "HIGH": 0, "MEDIUM": 0, "LOW": 0, "UNKNOWN": 0}
+    for result in data.get("Results", []) or []:
+        for vuln in result.get("Vulnerabilities", []) or []:
+            if not vuln.get("FixedVersion"):
+                continue
+            sev = vuln.get("Severity", "").upper()
+            if sev in counts:
+                counts[sev] += 1
+    return counts
+
+
 def collect(phase: str):
     base = EVIDENCE / phase
     gitleaks = load_json(base / "gitleaks.json")
     semgrep = load_json(base / "semgrep.json")
     trivy_fs = count_trivy(base / "trivy-fs.json")
     trivy_img = count_trivy(base / "trivy-image.json")
+    trivy_img_fix = count_trivy_fixable(base / "trivy-image.json")
     checks = load_json(base / "checks" / "summary.json")
 
     return {
@@ -40,6 +54,7 @@ def collect(phase: str):
         "fs_crit_high": trivy_fs["CRITICAL"] + trivy_fs["HIGH"],
         "fs_total": sum(trivy_fs.values()),
         "img_crit_high": trivy_img["CRITICAL"] + trivy_img["HIGH"],
+        "img_fixable_crit_high": trivy_img_fix["CRITICAL"] + trivy_img_fix["HIGH"],
         "img_total": sum(trivy_img.values()),
         "checks": checks,
     }
@@ -55,6 +70,7 @@ def main():
         ("CVEs Dépendances Crit/High (Trivy FS)", before["fs_crit_high"], after["fs_crit_high"]),
         ("CVEs Dépendances Total (Trivy FS)", before["fs_total"], after["fs_total"]),
         ("CVEs Image Docker Crit/High (Trivy)", before["img_crit_high"], after["img_crit_high"]),
+        ("CVEs Image Fixables Crit/High (Trivy)", before["img_fixable_crit_high"], after["img_fixable_crit_high"]),
         ("CVEs Image Docker Total (Trivy)", before["img_total"], after["img_total"]),
         (
             "Scénario 1 : Fuite de secrets",
@@ -76,6 +92,21 @@ def main():
             before["checks"].get("registry_auth", "N/A"),
             after["checks"].get("registry_auth", "N/A"),
         ),
+        (
+            "Scénario 5 : Injection SQL (/search)",
+            before["checks"].get("app_sqli", "N/A"),
+            after["checks"].get("app_sqli", "N/A"),
+        ),
+        (
+            "Scénario 6 : Injection de commandes (/ping)",
+            before["checks"].get("app_cmdi", "N/A"),
+            after["checks"].get("app_cmdi", "N/A"),
+        ),
+        (
+            "Scénario 7 : SSRF / IP non-loopback (/ping)",
+            before["checks"].get("app_ssrf", "N/A"),
+            after["checks"].get("app_ssrf", "N/A"),
+        ),
     ]
 
     md_lines = [
@@ -93,11 +124,13 @@ def main():
     tex_dir = ROOT / "report" / "tables"
     tex_dir.mkdir(parents=True, exist_ok=True)
     tex_lines = [
-        r"\begin{table}[H]",
+        r"\begin{table}[htbp]",
         r"\centering",
+        r"\singlespacing",
+        r"\small",
         r"\caption{Comparaison des résultats d'audit avant et après durcissement DevSecOps}",
         r"\label{tab:comparison}",
-        r"\renewcommand{\arraystretch}{1.3}",
+        r"\renewcommand{\arraystretch}{1.18}",
         r"\begin{tabular}{|p{7.8cm}|>{\centering\arraybackslash}p{3.2cm}|>{\centering\arraybackslash}p{3.2cm}|}",
         r"\hline",
         r"\rowcolor{emsiblue}",

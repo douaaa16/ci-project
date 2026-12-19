@@ -56,14 +56,14 @@ Registre et dépendances & Accès anonyme au Registry (\texttt{HTTP 200}) et ima
 \section{Solution proposée}
 Pour lever chacune des limites recensées lors de l'étude de l'existant, nous proposons une plateforme DevSecOps conteneurisée reposant sur deux profils Docker Compose mutuellement exclusifs : \texttt{vulnerable} et \texttt{hardened}. Cette séparation garantit que l'environnement initial et l'environnement durci partagent exactement les mêmes points d'entrée réseau et les mêmes scénarios de test, rendant toute comparaison rigoureuse et reproductible sur Linux comme sur Windows.
 
-Sur le plan de la détection, la solution orchestre trois scanners complémentaires exécutés dans des conteneurs éphémères : Gitleaks inspecte l'arborescence et les secrets, Semgrep applique les règles de sécurité Python et Flask sur le code applicatif, tandis que Trivy analyse à la fois les dépendances déclarées dans \texttt{requirements.txt} et les paquets système de l'image Docker construite. En parallèle, un jeu de scripts de vérification contrôlée (\texttt{scripts/checks/run\_checks.sh}) teste les quatre scénarios de compromission en mode fail-closed et enregistre un verdict structuré au format JSON.
+Sur le plan de la détection, la solution orchestre trois scanners complémentaires exécutés dans des conteneurs éphémères~: Gitleaks inspecte l'arborescence et les secrets, Semgrep applique les règles de sécurité Python et Flask sur le code applicatif, tandis que Trivy analyse à la fois les dépendances déclarées dans \code{requirements.txt} et les paquets système de l'image Docker construite. En parallèle, le moteur de sondes (\code{scripts/checks/run_checks.sh} déléguant à \code{scripts/checks/run_attacks.py}) teste sept scénarios de compromission (quatre vecteurs CI/CD et trois sondes applicatives à chaud sur \code{flask-shop}) en mode fail-closed et enregistre à la fois un résumé JSON et une télémétrie d'attaque complète au format JSONL (\code{attacks/events.jsonl}) corrélée aux journaux des conteneurs.
 
-Sur le plan de la remédiation, le profil \texttt{hardened} applique une défense en profondeur à chaque couche. Le contrôleur Jenkins bascule vers un utilisateur non-root (\texttt{1000:1000}), supprime l'ensemble des capacités Linux (\code{cap_drop: ALL}), active \code{no-new-privileges:true}, retire tout montage de \code{/var/run/docker.sock} et applique une politique RBAC de moindre privilège via un script d'initialisation Groovy refusant l'accès anonyme et bloquant la Script Console pour \texttt{dev-user} (\texttt{HTTP 403}). Le registre Docker est protégé par authentification \texttt{htpasswd} (\texttt{HTTP 401} pour tout client anonyme). L'application cible \texttt{flask-shop} corrige les injections SQL par des requêtes paramétrées, remplace l'exécution shell de \texttt{ping} par une validation stricte d'adresse IP et une sonde TCP native, migre vers l'image \texttt{python:3.12-slim} avec le serveur WSGI Gunicorn sous utilisateur non-root, et met à jour ses dépendances afin d'éliminer les CVE critiques et élevées. Enfin, un tableau de bord web local (\texttt{dashboard/server.py}) agrège les preuves JSON et l'état temps réel des services pour faciliter la démonstration.
+Sur le plan de la remédiation, le profil \code{hardened} applique une défense en profondeur à chaque couche. Le contrôleur Jenkins bascule vers un utilisateur non-root (\code{1000:1000}), supprime l'ensemble des capacités Linux (\code{cap_drop: ALL}), active \code{no-new-privileges:true}, retire tout montage de \code{/var/run/docker.sock} et applique une politique RBAC de moindre privilège via un script d'initialisation Groovy refusant l'accès anonyme et bloquant la Script Console pour \code{dev-user} (\code{HTTP 403}). Le registre Docker est protégé par authentification \code{htpasswd} (\code{HTTP 401} pour tout client anonyme). L'application cible \code{flask-shop} corrige les injections SQL par des requêtes paramétrées, remplace l'exécution shell de \code{ping} par une validation stricte d'adresse IP (restreinte aux adresses de bouclage) et une sonde TCP native, migre vers une image multi-étapes \code{python:3.12-alpine} avec le serveur WSGI Gunicorn sous utilisateur non-root (\code{read_only: true}, \code{cap_drop: ALL}), et met à jour ses dépendances afin d'éliminer la totalité des CVE critiques et élevées. Enfin, un établi web d'analyse défensive (\code{dashboard/server.py}) agrège sans troncature les vulnérabilités, la télémétrie d'attaque, les playbooks de détection et les diffs de remédiation.
 
 \section{Démarche méthodologique 2TUP}
 Pour structurer l'analyse, la conception et la réalisation de cette plateforme, nous avons adopté la démarche 2TUP (\textit{Two Tracks Unified Process}), processus unifié en Y particulièrement adapté aux projets combinant des exigences fonctionnelles fortes et des contraintes techniques d'infrastructure. Comme l'illustre la Figure~\ref{fig:2tup}, le processus s'articule autour de deux branches parallèles qui convergent vers la phase de réalisation et de validation.
 
-La branche fonctionnelle, située à gauche, porte sur la capture des besoins d'audit et la formalisation des usages attendus par l'auditeur de sécurité, le développeur et l'administrateur DevSecOps. Elle définit les quatre scénarios de compromission, les métriques comparatives et les règles de restitution dans le tableau de bord. La branche technique, située à droite, traite l'architecture conteneurisée indépendamment du métier : orchestration Docker Compose, réseau privé \texttt{devsecops-net}, initialisation automatisée de Gitea et de Jenkins, gestion des caches Trivy et portabilité entre Linux et Windows.
+La branche fonctionnelle, située à gauche, porte sur la capture des besoins d'audit et la formalisation des usages attendus par l'auditeur de sécurité, le développeur et l'administrateur DevSecOps. Elle définit les sept scénarios de compromission (CI/CD et applicatifs), les métriques comparatives et les vues de triage défensif de l'établi web. La branche technique, située à droite, traite l'architecture conteneurisée indépendamment du métier~: orchestration Docker Compose, réseau privé \code{devsecops-net}, initialisation automatisée de Gitea et de Jenkins, benchmark d'images minimales, gestion des caches Trivy et portabilité entre Linux et Windows.
 
 Les deux branches se rejoignent dans la phase de convergence comprenant la conception préliminaire, le développement des scripts d'audit et de l'application cible, l'intégration du tableau de bord web, puis les campagnes de tests unitaires et de recette en conditions réelles.
 
@@ -79,9 +79,11 @@ La réalisation du projet s'est étendue sur une période de quarante-cinq jours
 
 \begin{table}[H]
 \centering
+\singlespacing
+\small
 \caption{Planification détaillée des tâches du projet sur 45 jours}
 \label{tab:planification}
-\renewcommand{\arraystretch}{1.22}
+\renewcommand{\arraystretch}{1.08}
 \begin{tabular}{|p{1.0cm}|p{5.8cm}|p{1.5cm}|p{1.6cm}|p{1.6cm}|p{1.8cm}|}
 \hline
 \rowcolor{emsiblue}
@@ -90,7 +92,7 @@ La réalisation du projet s'est étendue sur une période de quarante-cinq jours
 A & Cadrage et étude de l'existant CI/CD & 4 j & J1 & J4 & Aucune \\
 \hline
 \rowcolor{rowgray}
-B & Spécification des besoins et 4 scénarios & 3 j & J5 & J7 & A \\
+B & Spécification des besoins et 7 scénarios & 3 j & J5 & J7 & A \\
 \hline
 C & Modélisation UML et architecture réseau & 4 j & J8 & J11 & B \\
 \hline
@@ -105,17 +107,17 @@ F & Script \texttt{bootstrap.sh} (Gitea et branches) & 3 j & J19 & J21 & E \\
 G & Scripts d'audit (Gitleaks, Semgrep, Trivy) & 4 j & J22 & J25 & F \\
 \hline
 \rowcolor{rowgray}
-H & Scripts de vérification des 4 attaques & 3 j & J26 & J28 & G \\
+H & Moteur d'attaques JSONL (7 scénarios) & 3 j & J26 & J28 & G \\
 \hline
 I & Durcissement Jenkins RBAC et Registry & 4 j & J29 & J32 & H \\
 \hline
 \rowcolor{rowgray}
-J & Durcissement \texttt{flask-shop} et Dockerfile & 3 j & J33 & J35 & I \\
+J & Durcissement \texttt{flask-shop} et Alpine & 3 j & J33 & J35 & I \\
 \hline
 K & Script \texttt{compare.py} et génération LaTeX & 2 j & J36 & J37 & J \\
 \hline
 \rowcolor{rowgray}
-L & Développement du tableau de bord web & 3 j & J38 & J40 & K \\
+L & Établi web d'analyse défensive Purple-Team & 3 j & J38 & J40 & K \\
 \hline
 M & Tests unitaires, portabilité et recette live & 2 j & J41 & J42 & L \\
 \hline
@@ -191,7 +193,7 @@ Chaque composant de la plateforme a été sélectionné pour sa représentativit
 
 \techitem{images/tech-flask.png}{Flask}{est le micro-framework web servant les routes \code{/health}, \code{/search} et \code{/ping} de \code{flask-shop} en illustrant le contraste entre code vulnérable et code durci.}
 
-\techitem{images/tech-gunicorn.png}{Gunicorn}{est le serveur WSGI multi-travailleurs utilisé dans l'image \code{python:3.12-slim} durcie pour servir \code{flask-shop} sans mode debug ni privilèges \code{root}.}
+\techitem{images/tech-gunicorn.png}{Gunicorn}{est le serveur WSGI multi-travailleurs utilisé dans l'image multi-étapes \code{python:3.12-alpine} durcie pour servir \code{flask-shop} sans mode debug ni privilèges \code{root}.}
 
 \techitem{images/tech-sqlite.png}{SQLite}{est la base de données relationnelle embarquée stockant la table \code{products} et permettant de démontrer le passage d'une concaténation SQL vulnérable aux requêtes paramétrées.}
 

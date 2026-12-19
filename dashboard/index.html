@@ -1,48 +1,58 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="fr">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>DevSecOps CI/CD Audit Console</title>
+  <title>Console d'Analyse Défensive Purple-Team</title>
+  <link rel="icon" href="data:," />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
   <style>
     :root {
-      --bg: #f6f8fa;
+      --bg: #ffffff;
       --surface: #ffffff;
-      --surface-subtle: #edf2f7;
-      --ink: #102030;
-      --muted: #4b5e73;
-      --line: #d4dde8;
-      --accent: #1e5aa8;
-      --accent-soft: #e6effa;
-      --vuln: #b91c1c;
-      --vuln-soft: #fdecec;
-      --safe: #0f766e;
-      --safe-soft: #e5f6f4;
-      --warn: #a16207;
-      --warn-soft: #fef6e4;
-      --font-display: "Space Grotesk", system-ui, -apple-system, sans-serif;
-      --font-body: "IBM Plex Sans", system-ui, -apple-system, sans-serif;
+      --surface-subtle: #fff7f2;
+      --ink: #181412;
+      --muted: #6e6259;
+      --line: #ece4dc;
+      --line-strong: #d9cdc1;
+      --accent: #e54d14;
+      --accent-hover: #c93f0b;
+      --accent-tint: #fff2eb;
+      --vuln: #c81e1e;
+      --safe: #0b7a55;
+      --warn: #a65908;
+      --diff-add-bg: #eefbf3;
+      --diff-add-ink: #14532d;
+      --diff-del-bg: #fef2f2;
+      --diff-del-ink: #991b1b;
+      --diff-hunk-bg: #fff4ed;
+      --diff-hunk-ink: #9a3412;
+      --font-body: "DM Sans", system-ui, -apple-system, sans-serif;
       --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
     }
 
     [data-theme="dark"] {
-      --bg: #0f1722;
-      --surface: #162231;
-      --surface-subtle: #1c2b3d;
-      --ink: #e6eef8;
-      --muted: #93a7be;
-      --line: #293b52;
-      --accent: #5b9bf8;
-      --accent-soft: #1a2d47;
+      --bg: #14110f;
+      --surface: #14110f;
+      --surface-subtle: #1e1916;
+      --ink: #f7f2ed;
+      --muted: #a6998e;
+      --line: #2d2621;
+      --line-strong: #40362f;
+      --accent: #ff6b35;
+      --accent-hover: #ff8254;
+      --accent-tint: #2b1a12;
       --vuln: #f87171;
-      --vuln-soft: #3b1c22;
-      --safe: #2dd4bf;
-      --safe-soft: #123435;
+      --safe: #34d399;
       --warn: #fbbf24;
-      --warn-soft: #382b12;
+      --diff-add-bg: #0f291e;
+      --diff-add-ink: #6ee7b7;
+      --diff-del-bg: #361518;
+      --diff-del-ink: #fca5a5;
+      --diff-hunk-bg: #2e1b11;
+      --diff-hunk-ink: #fdba74;
     }
 
     *, *::before, *::after { box-sizing: border-box; }
@@ -52,64 +62,91 @@
       background: var(--bg);
       color: var(--ink);
       font-family: var(--font-body);
-      font-size: 15px;
+      font-size: 14.5px;
       line-height: 1.55;
       -webkit-font-smoothing: antialiased;
     }
 
-    a { color: var(--accent); text-decoration: none; }
-    a:hover { text-decoration: underline; }
+    a { color: var(--ink); text-decoration: none; border-bottom: 1px solid var(--line-strong); }
+    a:hover { color: var(--accent); border-bottom-color: var(--accent); }
 
-    button {
+    button, select, input {
       font: inherit;
-      color: inherit;
-      background: transparent;
-      border: 1px solid var(--line);
+      color: var(--ink);
+      background: var(--bg);
+      border: 1px solid var(--line-strong);
       border-radius: 4px;
       padding: 6px 12px;
-      cursor: pointer;
     }
 
-    button:hover { background: var(--surface-subtle); }
-    button:focus-visible, a:focus-visible {
+    select option {
+      background: var(--bg);
+      color: var(--ink);
+    }
+
+    button { cursor: pointer; transition: border-color 0.12s ease, color 0.12s ease, background 0.12s ease; }
+    button:hover { border-color: var(--ink); }
+    button:focus-visible, select:focus-visible, input:focus-visible, a:focus-visible {
       outline: 2px solid var(--accent);
       outline-offset: 2px;
     }
 
+    .mono { font-family: var(--font-mono); font-size: 12.5px; }
+    .muted { color: var(--muted); }
+
     .shell {
-      max-width: 1120px;
+      max-width: 1240px;
       margin: 0 auto;
-      padding: 28px 24px 64px;
+      padding: 28px 28px 80px;
     }
 
     /* Header */
     .topbar {
       display: flex;
       flex-wrap: wrap;
-      align-items: baseline;
+      align-items: flex-end;
       justify-content: space-between;
       gap: 16px;
       padding-bottom: 18px;
-      border-bottom: 1px solid var(--line);
+    }
+
+    .brand {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .brand-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-mark {
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      background: var(--accent);
+      flex-shrink: 0;
     }
 
     .brand h1 {
       margin: 0;
-      font-family: var(--font-display);
-      font-size: clamp(1.5rem, 2.6vw, 2rem);
+      font-size: clamp(1.4rem, 2.2vw, 1.75rem);
       font-weight: 700;
-      letter-spacing: -0.02em;
+      letter-spacing: -0.025em;
       line-height: 1.15;
     }
 
     .brand p {
-      margin: 4px 0 0;
+      margin: 0;
       color: var(--muted);
-      max-width: 64ch;
+      font-size: 13.5px;
     }
 
-    .actions {
+    .top-actions {
       display: flex;
+      flex-wrap: wrap;
       gap: 8px;
       align-items: center;
     }
@@ -118,390 +155,649 @@
       background: var(--accent);
       border-color: var(--accent);
       color: #ffffff;
-      font-weight: 500;
+      font-weight: 600;
     }
-
     .btn-primary:hover {
-      background: var(--accent);
-      opacity: 0.92;
+      background: var(--accent-hover);
+      border-color: var(--accent-hover);
+      color: #ffffff;
     }
 
-    /* Live service bar */
-    .service-strip {
+    /* Service status bar */
+    .service-bar {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
-      gap: 12px 24px;
+      gap: 14px;
       padding: 12px 0;
+      border-top: 1px solid var(--line);
       border-bottom: 1px solid var(--line);
-      font-size: 14px;
+      font-size: 13px;
     }
 
     .service-list {
       display: flex;
       flex-wrap: wrap;
-      gap: 16px 24px;
+      gap: 20px;
       align-items: center;
     }
 
     .service-item {
       display: inline-flex;
       align-items: center;
-      gap: 8px;
+      gap: 7px;
     }
 
+    /* Minimal status dots */
     .dot {
-      width: 8px;
-      height: 8px;
+      display: inline-block;
+      width: 7px;
+      height: 7px;
       border-radius: 50%;
       background: var(--muted);
-      flex: none;
+      flex-shrink: 0;
     }
+    .dot.up, .dot.safe { background: var(--safe); }
+    .dot.down, .dot.vuln { background: var(--vuln); }
+    .dot.warn { background: var(--warn); }
+    .dot.accent { background: var(--accent); }
 
-    .dot.up { background: var(--safe); }
-    .dot.down { background: var(--vuln); }
-
-    .mono {
-      font-family: var(--font-mono);
-      font-size: 0.88em;
-    }
-
-    .muted { color: var(--muted); }
-
-    /* Hero split: Delta Bars + Scenario Verdicts */
-    .hero-grid {
-      display: grid;
-      grid-template-columns: 1.25fr 1fr;
-      gap: 0;
-      margin-top: 24px;
-      background: var(--surface);
-      border: 1px solid var(--line);
-      border-radius: 4px;
-    }
-
-    .hero-pane {
-      padding: 24px;
-    }
-
-    .hero-pane + .hero-pane {
-      border-left: 1px solid var(--line);
-    }
-
-    .pane-title {
-      margin: 0 0 4px;
-      font-family: var(--font-display);
-      font-size: 1.1rem;
-      font-weight: 600;
-    }
-
-    .pane-sub {
-      margin: 0 0 20px;
-      color: var(--muted);
-      font-size: 14px;
-    }
-
-    .metric-row {
-      padding: 12px 0;
-      border-top: 1px solid var(--line);
-    }
-
-    .metric-row:first-of-type { border-top: 0; padding-top: 0; }
-
-    .metric-head {
-      display: flex;
-      justify-content: space-between;
-      align-items: baseline;
-      gap: 12px;
-      margin-bottom: 8px;
-    }
-
-    .metric-name { font-weight: 500; }
-
-    .metric-nums {
-      font-family: var(--font-display);
-      font-size: 1.15rem;
-      font-weight: 600;
-      display: inline-flex;
-      align-items: baseline;
-      gap: 8px;
-    }
-
-    .num-before { color: var(--vuln); }
-    .num-after { color: var(--safe); }
-    .num-sep { color: var(--muted); font-weight: 400; font-size: 0.9rem; }
-
-    .bars {
-      display: grid;
-      gap: 5px;
-    }
-
-    .bar-track {
-      height: 7px;
-      background: var(--surface-subtle);
-      border-radius: 2px;
-      overflow: hidden;
-    }
-
-    .bar-fill {
-      height: 100%;
-      width: 0;
-      border-radius: 2px;
-      transition: width 520ms cubic-bezier(0.22, 1, 0.36, 1);
-    }
-
-    .bar-fill.before { background: var(--vuln); }
-    .bar-fill.after { background: var(--safe); }
-
-    /* Scenarios */
-    .scenario-row {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 12px;
-      padding: 13px 0;
-      border-top: 1px solid var(--line);
-    }
-
-    .scenario-row:first-of-type { border-top: 0; padding-top: 0; }
-
-    .scenario-title { font-weight: 500; }
-    .scenario-desc { font-size: 13px; color: var(--muted); margin-top: 2px; }
-
-    .verdict-pair {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      flex: none;
-    }
-
-    .badge {
-      display: inline-block;
-      padding: 2px 8px;
-      border-radius: 3px;
-      font-family: var(--font-mono);
-      font-size: 12px;
-      font-weight: 500;
-    }
-
-    .badge-vuln { background: var(--vuln-soft); color: var(--vuln); }
-    .badge-safe { background: var(--safe-soft); color: var(--safe); }
-    .badge-warn { background: var(--warn-soft); color: var(--warn); }
-    .badge-na { background: var(--surface-subtle); color: var(--muted); }
-
-    /* Evidence Explorer */
-    .section {
-      margin-top: 32px;
-    }
-
-    .section-bar {
+    /* Underlined editorial nav */
+    .nav-tabs {
       display: flex;
       flex-wrap: wrap;
-      justify-content: space-between;
-      align-items: center;
-      gap: 12px;
-      margin-bottom: 12px;
-    }
-
-    .section-bar h2 {
-      margin: 0;
-      font-family: var(--font-display);
-      font-size: 1.25rem;
-      font-weight: 600;
-    }
-
-    .segmented {
-      display: inline-flex;
-      border: 1px solid var(--line);
-      border-radius: 4px;
-      overflow: hidden;
-      background: var(--surface);
-    }
-
-    .segmented button {
-      border: 0;
-      border-right: 1px solid var(--line);
-      border-radius: 0;
-      padding: 6px 12px;
-      font-size: 13px;
-    }
-
-    .segmented button:last-child { border-right: 0; }
-    .segmented button.active {
-      background: var(--accent-soft);
-      color: var(--accent);
-      font-weight: 600;
-    }
-
-    .tabs {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 4px;
+      gap: 24px;
+      margin: 22px 0 28px;
       border-bottom: 1px solid var(--line);
     }
 
-    .tabs button {
+    .nav-tab {
+      background: transparent;
       border: 0;
       border-bottom: 2px solid transparent;
       border-radius: 0;
-      padding: 10px 14px;
+      padding: 0 0 11px;
+      margin-bottom: -1px;
       font-weight: 500;
       color: var(--muted);
     }
-
-    .tabs button.active {
-      color: var(--ink);
+    .nav-tab:hover { color: var(--ink); border-bottom-color: var(--line-strong); }
+    .nav-tab.active {
+      color: var(--accent);
       border-bottom-color: var(--accent);
+      font-weight: 600;
     }
 
-    .explorer-body {
-      background: var(--surface);
+    .view-panel { display: none; }
+    .view-panel.active { display: block; }
+
+    /* Minimal inline status text (no pastel pill blobs) */
+    .status-text {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 500;
+      white-space: nowrap;
+    }
+    .status-vuln { color: var(--vuln); }
+    .status-safe { color: var(--safe); }
+    .status-warn { color: var(--warn); }
+    .status-muted { color: var(--muted); }
+
+    .tag-inline {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: var(--muted);
       border: 1px solid var(--line);
-      border-top: 0;
-      border-radius: 0 0 4px 4px;
-      padding: 18px 20px;
-      overflow-x: auto;
+      border-radius: 3px;
+      padding: 1px 6px;
+      white-space: nowrap;
     }
 
-    table {
-      width: 100%;
-      border-collapse: collapse;
+    /* Open editorial sections (no boxy card walls) */
+    .section {
+      padding: 0 0 34px;
+      margin-bottom: 34px;
+      border-bottom: 1px solid var(--line);
+    }
+    .section:last-child { border-bottom: 0; margin-bottom: 0; }
+
+    .section-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+
+    .section-head h2 {
+      margin: 0;
+      font-size: 1.12rem;
+      font-weight: 700;
+      letter-spacing: -0.015em;
+    }
+
+    /* Kill-Chain Stepper */
+    .kc-tracks {
+      display: flex;
+      flex-direction: column;
+      gap: 28px;
+    }
+
+    .kc-track-head {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .kc-track-name {
+      font-weight: 600;
       font-size: 14px;
     }
 
-    th, td {
-      text-align: left;
-      padding: 9px 10px;
-      border-bottom: 1px solid var(--line);
-      vertical-align: top;
-    }
-
-    th {
-      color: var(--muted);
-      font-weight: 500;
-      font-size: 13px;
-    }
-
-    tr:last-child td { border-bottom: 0; }
-
-    .empty {
-      padding: 16px 0;
-      color: var(--muted);
-    }
-
-    /* Demo Runbook */
-    .runbook {
+    .kc-grid {
       display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 12px;
+      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+      border-top: 1px solid var(--line);
+      border-left: 1px solid var(--line);
     }
 
-    .cmd-row {
-      background: var(--surface);
-      border: 1px solid var(--line);
-      border-radius: 4px;
-      padding: 12px 14px;
+    .kc-step {
+      background: var(--bg);
+      border: 0;
+      border-right: 1px solid var(--line);
+      border-bottom: 1px solid var(--line);
+      border-radius: 0;
+      padding: 16px 18px;
+      text-align: left;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .kc-step:hover {
+      background: var(--surface-subtle);
+      border-color: var(--line);
+    }
+
+    .kc-step-top {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      gap: 12px;
+      gap: 8px;
     }
 
-    .cmd-label {
-      font-size: 13px;
+    .kc-step-id {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--accent);
+    }
+
+    .kc-step-title {
+      font-weight: 600;
+      font-size: 14.5px;
+      color: var(--ink);
+      line-height: 1.3;
+    }
+
+    .kc-step-sub {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: var(--muted);
+    }
+
+    .kc-transition {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: auto;
+      padding-top: 8px;
+      border-top: 1px dashed var(--line);
+    }
+
+    /* Delta Strip (clean typographic stats, no cards) */
+    .delta-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 20px 28px;
+    }
+
+    .delta-cell {
+      padding-left: 0;
+    }
+
+    .delta-label {
+      font-size: 12.5px;
       color: var(--muted);
       margin-bottom: 4px;
     }
 
-    .cmd-code {
+    .delta-vals {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
       font-family: var(--font-mono);
+      font-size: 1.35rem;
+      font-weight: 500;
+      letter-spacing: -0.02em;
+    }
+    .val-before { color: var(--muted); text-decoration: line-through; font-size: 1rem; }
+    .val-after { color: var(--ink); font-weight: 600; }
+    .val-after.zero { color: var(--safe); }
+
+    /* Filter Bars */
+    .filter-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      margin-bottom: 18px;
+    }
+
+    .filter-bar input[type="search"] {
+      flex: 1 1 240px;
+      min-width: 180px;
+    }
+
+    .chip-group {
+      display: inline-flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .chip {
+      padding: 5px 11px;
       font-size: 13px;
-      word-break: break-all;
+      border-radius: 4px;
+      background: var(--bg);
+      border: 1px solid var(--line-strong);
+      color: var(--muted);
+    }
+    .chip:hover { color: var(--ink); border-color: var(--ink); }
+    .chip.active {
+      background: var(--accent-tint);
+      border-color: var(--accent);
+      color: var(--accent);
+      font-weight: 600;
     }
 
-    @media (max-width: 820px) {
-      .hero-grid { grid-template-columns: 1fr; }
-      .hero-pane + .hero-pane { border-left: 0; border-top: 1px solid var(--line); }
-      .runbook { grid-template-columns: 1fr; }
+    /* Attack Log Inspector */
+    .event-list {
+      border-top: 1px solid var(--line);
     }
 
-    @media (prefers-reduced-motion: reduce) {
-      .bar-fill { transition: none; }
+    .event-row {
+      border-bottom: 1px solid var(--line);
+    }
+
+    .event-summary {
+      width: 100%;
+      border: 0;
+      border-radius: 0;
+      background: transparent;
+      padding: 14px 10px;
+      display: grid;
+      grid-template-columns: 150px 1fr auto;
+      gap: 16px;
+      align-items: center;
+      text-align: left;
+    }
+    .event-summary:hover { background: var(--surface-subtle); }
+
+    .event-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 5px;
+    }
+
+    .event-body {
+      display: none;
+      padding: 16px 14px 20px;
+      background: var(--surface-subtle);
+      border-top: 1px solid var(--line);
+    }
+    .event-row.expanded .event-body { display: block; }
+
+    .transcript-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+      gap: 14px;
+      margin-top: 12px;
+    }
+
+    .code-box {
+      background: var(--bg);
+      border: 1px solid var(--line);
+      border-radius: 4px;
+      padding: 12px 14px;
+      overflow-x: auto;
+    }
+
+    .code-box h4 {
+      margin: 0 0 8px;
+      font-size: 12px;
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    pre {
+      margin: 0;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      line-height: 1.5;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    /* Tables */
+    .table-wrap { overflow-x: auto; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13.5px;
+    }
+    th, td {
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--line);
+      text-align: left;
+      vertical-align: top;
+    }
+    th {
+      color: var(--muted);
+      font-weight: 600;
+      font-size: 12px;
+      border-bottom: 1px solid var(--line-strong);
+      background: var(--bg);
+      position: sticky;
+      top: 0;
+    }
+    tr.clickable { cursor: pointer; }
+    tr.clickable:hover td { background: var(--surface-subtle); }
+
+    .pager {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-top: 16px;
+      font-size: 13px;
+    }
+
+    /* Diff viewer */
+    .diff-pre {
+      background: var(--bg);
+      border: 1px solid var(--line);
+      border-radius: 4px;
+      padding: 10px 0;
+      overflow-x: auto;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      line-height: 1.55;
+    }
+    .diff-line {
+      display: block;
+      padding: 0 14px;
+      white-space: pre;
+    }
+    .diff-add { background: var(--diff-add-bg); color: var(--diff-add-ink); }
+    .diff-del { background: var(--diff-del-bg); color: var(--diff-del-ink); }
+    .diff-hunk { background: var(--diff-hunk-bg); color: var(--diff-hunk-ink); font-weight: 500; }
+
+    /* Defender Playbook Drawer */
+    .drawer-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(24, 20, 18, 0.35);
+      display: none;
+      z-index: 90;
+    }
+    .drawer-backdrop.open { display: block; }
+
+    .drawer {
+      position: fixed;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      width: min(640px, 95vw);
+      background: var(--bg);
+      border-left: 1px solid var(--line-strong);
+      z-index: 100;
+      transform: translateX(100%);
+      transition: transform 0.2s ease;
+      display: flex;
+      flex-direction: column;
+    }
+    .drawer.open { transform: translateX(0); }
+
+    .drawer-head {
+      padding: 18px 22px;
+      border-bottom: 1px solid var(--line);
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+    }
+    .drawer-head h3 {
+      margin: 0;
+      font-size: 1.12rem;
+      font-weight: 700;
+    }
+
+    .drawer-content {
+      padding: 20px 22px 40px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .drawer-section h4 {
+      margin: 0 0 6px;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--accent);
+    }
+
+    .empty {
+      padding: 28px;
+      text-align: center;
+      color: var(--muted);
+      border: 1px dashed var(--line-strong);
+      border-radius: 4px;
+    }
+
+    @media (max-width: 720px) {
+      .event-summary { grid-template-columns: 1fr; gap: 6px; }
     }
   </style>
 </head>
 <body>
-  <main class="shell">
+  <div class="shell">
     <header class="topbar">
       <div class="brand">
-        <h1>DevSecOps CI/CD Audit Console</h1>
-        <p>Live before and after security posture for the Gitea, Jenkins, Registry, and Flask pipeline lab.</p>
+        <div class="brand-row">
+          <span class="brand-mark" aria-hidden="true"></span>
+          <h1>Console d'Analyse Défensive Purple-Team</h1>
+        </div>
+        <p>Lab DevSecOps CI/CD &amp; Flask — Points de rupture de la chaîne d'attaque, télémétrie brute et correctifs du dépôt</p>
       </div>
-      <div class="actions">
-        <button id="refreshBtn" class="btn-primary" type="button">Refresh evidence</button>
-        <button id="themeBtn" type="button">Dark theme</button>
+      <div class="top-actions">
+        <span id="lastUpdated" class="muted mono"></span>
+        <button id="refreshBtn" class="btn-primary" type="button">Actualiser les preuves</button>
+        <button id="themeBtn" type="button">Mode sombre</button>
       </div>
     </header>
 
-    <section class="service-strip" aria-label="Local lab services">
-      <div class="service-list" id="serviceList">
-        <span class="muted">Checking local services...</span>
-      </div>
-      <span class="muted mono" id="lastUpdated"></span>
-    </section>
+    <div class="service-bar">
+      <div id="serviceList" class="service-list"></div>
+      <span class="muted">Cliquez sur une étape, une attaque ou une vulnérabilité pour ouvrir son Playbook Défenseur</span>
+    </div>
 
-    <section class="hero-grid" aria-label="Security posture comparison">
-      <div class="hero-pane">
-        <h2 class="pane-title">Vulnerability reduction</h2>
-        <p class="pane-sub">Findings measured by Gitleaks, Semgrep, and Trivy across both profiles.</p>
-        <div id="metricsPane"></div>
-      </div>
+    <nav class="nav-tabs" role="tablist" aria-label="Vues de la console">
+      <button class="nav-tab active" data-view="killchain" role="tab" aria-selected="true">Chaîne d'attaque &amp; Verrous</button>
+      <button class="nav-tab" data-view="attacks" role="tab" aria-selected="false">Inspecteur d'attaques</button>
+      <button class="nav-tab" data-view="findings" role="tab" aria-selected="false">Explorateur de vulnérabilités</button>
+      <button class="nav-tab" data-view="diffs" role="tab" aria-selected="false">Correctifs (Diffs)</button>
+    </nav>
 
-      <div class="hero-pane">
-        <h2 class="pane-title">Attack scenario verdicts</h2>
-        <p class="pane-sub">Automated control checks comparing vulnerable against hardened.</p>
-        <div id="scenariosPane"></div>
-      </div>
-    </section>
-
-    <section class="section" aria-label="Evidence explorer">
-      <div class="section-bar">
-        <h2>Evidence explorer</h2>
-        <div class="segmented" role="group" aria-label="Filter phase">
-          <button type="button" data-phase="before" class="active">Before (vulnerable)</button>
-          <button type="button" data-phase="after">After (hardened)</button>
+    <!-- VIEW 1: KILL-CHAIN -->
+    <section id="view-killchain" class="view-panel active">
+      <div class="section">
+        <div class="section-head">
+          <h2>Chaîne d'attaque (Kill-Chain)</h2>
+          <span class="muted">Transitions des contrôles entre l'environnement vulnérable (avant) et durci (après)</span>
         </div>
+        <div id="killchainContainer" class="kc-tracks"></div>
       </div>
 
-      <div class="tabs" role="tablist">
-        <button type="button" role="tab" data-tab="sast" class="active">Semgrep SAST</button>
-        <button type="button" role="tab" data-tab="secrets">Gitleaks secrets</button>
-        <button type="button" role="tab" data-tab="trivy">Trivy CVEs</button>
-        <button type="button" role="tab" data-tab="posture">Service posture</button>
+      <div class="section">
+        <div class="section-head">
+          <h2>Évolution de la posture</h2>
+          <span class="muted">Synthèse des scanners avant et après durcissement</span>
+        </div>
+        <div id="deltaGrid" class="delta-grid"></div>
       </div>
 
-      <div class="explorer-body" id="explorerBody"></div>
+      <div id="benchmarkPanel" class="section" style="display:none;">
+        <div class="section-head">
+          <h2>Benchmark des images de base durcies (Trivy)</h2>
+          <span id="benchmarkMeta" class="muted mono"></span>
+        </div>
+        <div class="table-wrap" id="benchmarkTable"></div>
+      </div>
     </section>
 
-    <section class="section" aria-label="Live demo commands">
-      <div class="section-bar">
-        <h2>Demo runbook</h2>
+    <!-- VIEW 2: ATTACK LOG INSPECTOR -->
+    <section id="view-attacks" class="view-panel">
+      <div class="section">
+        <div class="section-head">
+          <h2>Inspecteur des journaux d'attaque</h2>
+          <span id="attackCountLabel" class="muted mono"></span>
+        </div>
+        <div class="filter-bar">
+          <select id="atkPhase" aria-label="Filtre de phase">
+            <option value="all">Toutes les phases</option>
+            <option value="before">Avant (Vulnérable)</option>
+            <option value="after">Après (Durci)</option>
+          </select>
+          <select id="atkVerdict" aria-label="Filtre de verdict">
+            <option value="all">Tous les verdicts</option>
+            <option value="VULNERABLE">VULNÉRABLE</option>
+            <option value="BLOCKED">BLOQUÉ</option>
+            <option value="ERROR">ERREUR</option>
+          </select>
+          <select id="atkCategory" aria-label="Filtre de surface">
+            <option value="all">Toutes les surfaces</option>
+            <option value="cicd">Infrastructure CI/CD</option>
+            <option value="app">Application Flask</option>
+          </select>
+          <select id="atkTactic" aria-label="Filtre tactique MITRE ATT&CK">
+            <option value="all">Toutes les tactiques ATT&amp;CK</option>
+          </select>
+        </div>
+        <div id="attackList" class="event-list"></div>
       </div>
-      <div class="runbook" id="runbook"></div>
     </section>
-  </main>
+
+    <!-- VIEW 3: VULNERABILITY EXPLORER -->
+    <section id="view-findings" class="view-panel">
+      <div class="section">
+        <div class="section-head">
+          <h2>Explorateur de vulnérabilités</h2>
+          <span id="findingsCountLabel" class="muted mono"></span>
+        </div>
+        <div class="filter-bar">
+          <div class="chip-group" role="group" aria-label="Phase d'audit">
+            <button type="button" class="chip active" data-fphase="before">Avant</button>
+            <button type="button" class="chip" data-fphase="after">Après</button>
+          </div>
+          <select id="fScanner" aria-label="Filtre scanner">
+            <option value="all">Tous les scanners</option>
+            <option value="gitleaks">Gitleaks (Secrets)</option>
+            <option value="semgrep">Semgrep (SAST)</option>
+            <option value="trivy-fs">Trivy FS (Dépendances)</option>
+            <option value="trivy-image">Trivy Image (Conteneur)</option>
+          </select>
+          <select id="fFixable" aria-label="Filtre corrigeabilité">
+            <option value="all">Corrigeables et non corrigeables</option>
+            <option value="true">Corrigeables uniquement</option>
+            <option value="false">Sans correctif amont</option>
+          </select>
+          <div class="chip-group" id="sevChips" role="group" aria-label="Filtre de sévérité">
+            <button type="button" class="chip" data-sev="CRITICAL">Critique</button>
+            <button type="button" class="chip" data-sev="HIGH">Élevée</button>
+            <button type="button" class="chip" data-sev="MEDIUM">Moyenne</button>
+            <button type="button" class="chip" data-sev="LOW">Faible</button>
+          </div>
+          <input id="fSearch" type="search" placeholder="Rechercher CVE, paquet, règle, fichier..." />
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>ID / Règle</th>
+                <th>Scanner</th>
+                <th>Sévérité</th>
+                <th>Paquet / Fichier</th>
+                <th>Installé</th>
+                <th>Correctif</th>
+                <th>Statut</th>
+                <th>Résumé</th>
+              </tr>
+            </thead>
+            <tbody id="findingsBody"></tbody>
+          </table>
+        </div>
+        <div class="pager" id="findingsPager"></div>
+      </div>
+    </section>
+
+    <!-- VIEW 4: REMEDIATION DIFFS -->
+    <section id="view-diffs" class="view-panel">
+      <div class="section">
+        <div class="section-head">
+          <h2>Correctifs du dépôt (Avant / Après)</h2>
+          <span class="muted">Diffs unifiés calculés en direct entre les fichiers vulnérables et durcis</span>
+        </div>
+        <div id="diffTabs" class="chip-group" style="margin-bottom: 14px;"></div>
+        <div id="diffMeta" class="muted mono" style="margin-bottom: 10px;"></div>
+        <div id="diffViewer" class="diff-pre"></div>
+      </div>
+    </section>
+  </div>
+
+  <!-- DEFENDER PLAYBOOK & REMEDIATION DRAWER -->
+  <div id="drawerBackdrop" class="drawer-backdrop"></div>
+  <aside id="playbookDrawer" class="drawer" aria-label="Playbook Défenseur" aria-hidden="true">
+    <div class="drawer-head">
+      <div>
+        <div id="drawerTags" class="event-tags" style="margin-bottom:6px;"></div>
+        <h3 id="drawerTitle">Playbook Défenseur</h3>
+      </div>
+      <button id="closeDrawerBtn" type="button">Fermer</button>
+    </div>
+    <div id="drawerContent" class="drawer-content"></div>
+  </aside>
 
   <script>
-    const RUNBOOK = [
-      { label: "Start vulnerable stack and seed Gitea", cmd: "make up-vuln && make bootstrap" },
-      { label: "Run before audit and attack checks", cmd: "make audit-before && make attacks-before" },
-      { label: "Switch to hardened stack", cmd: "make up-hardened" },
-      { label: "Run after audit, checks, and compare", cmd: "make audit-after && make attacks-after && make compare" }
-    ];
-
-    let state = null;
-    let activePhase = "before";
-    let activeTab = "sast";
+    let appState = null;
+    let playbooks = {};
+    let diffs = {};
+    let currentFindings = [];
+    let findingsPhase = "before";
+    let selectedSevs = new Set();
+    let findingsPage = 1;
+    let pageSize = 50;
+    let activeDiffKey = "app_py";
 
     function esc(s) {
       return String(s ?? "").replace(/[&<>"']/g, c => ({
@@ -511,248 +807,539 @@
 
     function applyTheme(theme) {
       document.documentElement.setAttribute("data-theme", theme);
-      document.getElementById("themeBtn").textContent = theme === "dark" ? "Light theme" : "Dark theme";
+      document.getElementById("themeBtn").textContent = theme === "dark" ? "Mode clair" : "Mode sombre";
     }
-
     const savedTheme = localStorage.getItem("lab-theme");
-    const initTheme = savedTheme || (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
-    applyTheme(initTheme);
-
+    applyTheme(savedTheme || "light");
     document.getElementById("themeBtn").addEventListener("click", () => {
       const next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
       localStorage.setItem("lab-theme", next);
       applyTheme(next);
     });
 
-    function badge(val) {
-      if (val === "VULNERABLE") return '<span class="badge badge-vuln">VULNERABLE</span>';
-      if (val === "BLOCKED") return '<span class="badge badge-safe">BLOCKED</span>';
-      if (val === "ERROR") return '<span class="badge badge-warn">ERROR</span>';
-      return '<span class="badge badge-na">Not run</span>';
+    function verdictLabel(v) {
+      if (v === "VULNERABLE") return '<span class="status-text status-vuln"><span class="dot vuln"></span>VULNÉRABLE</span>';
+      if (v === "BLOCKED") return '<span class="status-text status-safe"><span class="dot safe"></span>BLOQUÉ</span>';
+      if (v === "ERROR") return '<span class="status-text status-warn"><span class="dot warn"></span>ERREUR</span>';
+      return '<span class="status-text status-muted"><span class="dot"></span>Non exécuté</span>';
+    }
+
+    function sevLabel(s) {
+      if (s === "CRITICAL") return '<span class="status-text status-vuln"><span class="dot vuln"></span>CRITIQUE</span>';
+      if (s === "HIGH") return '<span class="status-text status-warn"><span class="dot accent"></span>ÉLEVÉE</span>';
+      if (s === "MEDIUM") return '<span class="status-text status-warn"><span class="dot warn"></span>MOYENNE</span>';
+      if (s === "LOW") return '<span class="status-text status-safe"><span class="dot safe"></span>FAIBLE</span>';
+      return `<span class="status-text status-muted"><span class="dot"></span>${esc(s)}</span>`;
+    }
+
+    function renderDiffHtml(diffText) {
+      if (!diffText) return '<span class="diff-line muted">(Aucune différence détectée)</span>';
+      return diffText.split("\n").map(line => {
+        let cls = "diff-line";
+        if (line.startsWith("+") && !line.startsWith("+++")) cls += " diff-add";
+        else if (line.startsWith("-") && !line.startsWith("---")) cls += " diff-del";
+        else if (line.startsWith("@@")) cls += " diff-hunk";
+        return `<span class="${cls}">${esc(line)}</span>`;
+      }).join("");
     }
 
     function renderServices(services) {
-      const names = [
+      const defs = [
         ["gitea", "Gitea :3030"],
         ["jenkins", "Jenkins :8085"],
-        ["registry", "Registry :5050"]
+        ["registry", "Registry :5050"],
+        ["app", "App Flask :5001"]
       ];
-      document.getElementById("serviceList").innerHTML = names.map(([k, label]) => {
-        const s = services[k] || { up: false, status: 0, url: "#" };
-        const statusText = s.up ? `HTTP ${s.status}` : "Stopped";
+      document.getElementById("serviceList").innerHTML = defs.map(([k, label]) => {
+        const s = (services && services[k]) || { up: false, status: 0, url: "#" };
+        const txt = s.up ? `HTTP ${s.status}` : "Arrêté";
         return `<span class="service-item">
           <span class="dot ${s.up ? "up" : "down"}" aria-hidden="true"></span>
           <a href="${esc(s.url)}" target="_blank" rel="noreferrer">${esc(label)}</a>
-          <span class="muted mono">${esc(statusText)}</span>
+          <span class="muted mono">${esc(txt)}</span>
         </span>`;
       }).join("");
     }
 
-    function renderMetrics(before, after) {
-      const rows = [
-        ["Exposed secrets (Gitleaks)", before.secrets_count, after.secrets_count],
-        ["SAST alerts (Semgrep)", before.sast_count, after.sast_count],
-        ["Dependency Crit/High CVEs (Trivy FS)", before.trivy_fs?.crit_high ?? null, after.trivy_fs?.crit_high ?? null],
-        ["Docker image Crit/High CVEs (Trivy)", before.trivy_img?.crit_high ?? null, after.trivy_img?.crit_high ?? null]
+    function renderKillChain(before, after) {
+      const bChk = before.checks || {};
+      const aChk = after.checks || {};
+      const tracks = [
+        {
+          title: "Chaîne de compromission CI/CD (Supply-Chain)",
+          outcome: "Prise de contrôle hôte & empoisonnement Registry",
+          nodes: [
+            { id: "CICD-01", key: "secrets_exposure", label: "Fuite de secrets Git", sub: "CICD-SEC-6 / T1552.001" },
+            { id: "CICD-02", key: "rbac_script_console", label: "Abus RBAC /scriptText", sub: "CICD-SEC-1,2 / T1078" },
+            { id: "CICD-03", key: "docker_sock_isolation", label: "Évasion via docker.sock", sub: "CICD-SEC-7 / T1611" },
+            { id: "CICD-04", key: "registry_auth", label: "Registry anonyme", sub: "CICD-SEC-9 / T1525" }
+          ]
+        },
+        {
+          title: "Chaîne de compromission applicative (Flask)",
+          outcome: "Extraction SQLite, RCE root & pivot réseau",
+          nodes: [
+            { id: "APP-01", key: "app_sqli", label: "Injection SQL (/search)", sub: "A03:2021 / T1190" },
+            { id: "APP-02", key: "app_cmdi", label: "Injection de commandes (/ping)", sub: "A03:2021 / T1059.004" },
+            { id: "APP-03", key: "app_ssrf", label: "Sonde SSRF / Métadonnées (/ping)", sub: "A10:2021 / T1552.005" }
+          ]
+        }
       ];
 
-      const pane = document.getElementById("metricsPane");
-      pane.innerHTML = rows.map(([label, b, a], idx) => {
-        const max = Math.max(b || 0, a || 0, 1);
-        const bw = b === null ? 0 : Math.round((b / max) * 100);
-        const aw = a === null ? 0 : Math.round((a / max) * 100);
-        return `<div class="metric-row">
-          <div class="metric-head">
-            <span class="metric-name">${esc(label)}</span>
-            <span class="metric-nums">
-              <span class="num-before">${b === null ? "—" : b}</span>
-              <span class="num-sep">to</span>
-              <span class="num-after">${a === null ? "—" : a}</span>
+      document.getElementById("killchainContainer").innerHTML = tracks.map(track => {
+        const allBlockedAfter = track.nodes.every(n => aChk[n.key] === "BLOCKED");
+        const nodesHtml = track.nodes.map((n, idx) => {
+          const bv = bChk[n.key];
+          const av = aChk[n.key];
+          return `<button type="button" class="kc-step" data-playbook="${esc(n.id)}">
+            <div class="kc-step-top">
+              <span class="kc-step-id">${String(idx + 1).padStart(2, "0")} / ${esc(n.id)}</span>
+              <span class="muted mono" style="font-size:11px;">Playbook</span>
+            </div>
+            <div class="kc-step-title">${esc(n.label)}</div>
+            <div class="kc-step-sub">${esc(n.sub)}</div>
+            <div class="kc-transition">
+              ${verdictLabel(bv)} <span class="muted">→</span> ${verdictLabel(av)}
+            </div>
+          </button>`;
+        }).join("");
+
+        return `<div>
+          <div class="kc-track-head">
+            <span class="kc-track-name">${esc(track.title)}</span>
+            <span class="status-text ${allBlockedAfter ? "status-safe" : "status-vuln"}">
+              <span class="dot ${allBlockedAfter ? "safe" : "vuln"}"></span>
+              ${allBlockedAfter ? "Tous les verrous sont actifs en mode durci" : "Chemin actif : " + esc(track.outcome)}
             </span>
           </div>
-          <div class="bars">
-            <div class="bar-track" title="Before: ${b ?? "n/a"}"><div class="bar-fill before" data-w="${bw}%"></div></div>
-            <div class="bar-track" title="After: ${a ?? "n/a"}"><div class="bar-fill after" data-w="${aw}%"></div></div>
-          </div>
+          <div class="kc-grid">${nodesHtml}</div>
         </div>`;
       }).join("");
 
-      requestAnimationFrame(() => {
-        pane.querySelectorAll(".bar-fill").forEach(el => { el.style.width = el.dataset.w; });
+      document.querySelectorAll("[data-playbook]").forEach(el => {
+        el.addEventListener("click", () => openPlaybook(el.dataset.playbook));
       });
     }
 
-    function renderScenarios(before, after) {
-      const items = [
-        ["secrets_exposure", "Secret leak in Git", "Hardcoded credentials committed to branch"],
-        ["rbac_script_console", "Jenkins Script Console RBAC", "dev-user access to /scriptText endpoint"],
-        ["docker_sock_isolation", "Container docker.sock isolation", "Host Docker socket mounted inside Jenkins"],
-        ["registry_auth", "Local Docker Registry auth", "Anonymous read/push on /v2/_catalog"]
+    function renderDelta(before, after) {
+      const cells = [
+        ["Secrets exposés (Gitleaks)", before.secrets_count, after.secrets_count],
+        ["Alertes SAST (Semgrep)", before.sast_count, after.sast_count],
+        ["CVEs Dépendances Crit/High (Trivy FS)", before.trivy_fs?.crit_high, after.trivy_fs?.crit_high],
+        ["CVEs Image Corrigeables Crit/High", before.trivy_img?.fixable_crit_high, after.trivy_img?.fixable_crit_high],
+        ["CVEs Image Total Crit/High (Trivy)", before.trivy_img?.crit_high, after.trivy_img?.crit_high],
+        ["Événements d'attaque capturés", before.attacks_count, after.attacks_count]
       ];
-
-      document.getElementById("scenariosPane").innerHTML = items.map(([key, title, desc]) => {
-        return `<div class="scenario-row">
-          <div>
-            <div class="scenario-title">${esc(title)}</div>
-            <div class="scenario-desc">${esc(desc)}</div>
+      document.getElementById("deltaGrid").innerHTML = cells.map(([label, b, a]) => `
+        <div class="delta-cell">
+          <div class="delta-label">${esc(label)}</div>
+          <div class="delta-vals">
+            <span class="val-before">${b ?? "—"}</span>
+            <span class="muted" style="font-size:13px;">→</span>
+            <span class="val-after ${a === 0 ? "zero" : ""}">${a ?? "—"}</span>
           </div>
-          <div class="verdict-pair">
-            ${badge(before.checks[key])}
-            <span class="muted">to</span>
-            ${badge(after.checks[key])}
-          </div>
-        </div>`;
-      }).join("");
+        </div>
+      `).join("");
     }
 
-    function renderExplorer() {
-      const body = document.getElementById("explorerBody");
-      if (!state) return;
-      const p = state[activePhase];
+    function renderBenchmark(bench) {
+      const panel = document.getElementById("benchmarkPanel");
+      if (!bench || !Array.isArray(bench.candidates) || !bench.candidates.length) {
+        panel.style.display = "none";
+        return;
+      }
+      panel.style.display = "block";
+      document.getElementById("benchmarkMeta").textContent = `Retenue : ${bench.winner} (${bench.generated_at || ""})`;
+      document.getElementById("benchmarkTable").innerHTML = `<table>
+        <thead>
+          <tr>
+            <th>Candidat</th>
+            <th>Image de base</th>
+            <th>Taille (Mo)</th>
+            <th>Build (s)</th>
+            <th>CVEs Crit/High</th>
+            <th>Corrigeables Crit/High</th>
+            <th>Total CVEs</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${bench.candidates.map(c => `<tr>
+            <td class="mono"><strong>${esc(c.candidate)}</strong>${c.candidate === bench.winner ? ' <span class="status-text status-safe">(retenue)</span>' : ""}</td>
+            <td class="mono">${esc(c.base_image)}</td>
+            <td class="mono">${esc(c.size_mb)}</td>
+            <td class="mono">${esc(c.build_seconds)}</td>
+            <td class="mono">${esc(c.crit_high)}</td>
+            <td class="mono">${esc(c.fixable_crit_high)}</td>
+            <td class="mono">${esc(c.total_cves)}</td>
+          </tr>`).join("")}
+        </tbody>
+      </table>`;
+    }
 
-      if (!p.present) {
-        body.innerHTML = `<div class="empty">No evidence files found for <strong>${esc(activePhase)}</strong>. Run <span class="mono">make audit-${esc(activePhase)} && make attacks-${esc(activePhase)}</span>, then select Refresh evidence.</div>`;
+    async function loadAttacks() {
+      const phase = document.getElementById("atkPhase").value;
+      const verdict = document.getElementById("atkVerdict").value;
+      const category = document.getElementById("atkCategory").value;
+      const tactic = document.getElementById("atkTactic").value;
+      const qs = new URLSearchParams({ phase, verdict, category, tactic });
+      const res = await fetch(`/api/attacks?${qs}`, { cache: "no-store" });
+      const data = await res.json();
+
+      const tacSel = document.getElementById("atkTactic");
+      if (tacSel.options.length <= 1 && Array.isArray(data.tactics)) {
+        data.tactics.forEach(t => {
+          const opt = document.createElement("option");
+          opt.value = t;
+          opt.textContent = t;
+          tacSel.appendChild(opt);
+        });
+      }
+
+      document.getElementById("attackCountLabel").textContent = `Affichage de ${data.filtered} sur ${data.total} événements`;
+      const list = document.getElementById("attackList");
+      if (!data.events.length) {
+        list.innerHTML = `<div class="empty">Aucun événement ne correspond à ces filtres. Exécutez <span class="mono">make attacks-before</span> et <span class="mono">make attacks-after</span>.</div>`;
         return;
       }
 
-      if (activeTab === "sast") {
-        if (!p.sast.length) {
-          body.innerHTML = `<div class="empty">Zero Semgrep SAST alerts recorded in <strong>${esc(activePhase)}</strong>.</div>`;
-          return;
-        }
-        body.innerHTML = `<table>
-          <thead><tr><th>Rule</th><th>Location</th><th>Severity</th><th>Message</th></tr></thead>
-          <tbody>${p.sast.map(r => `<tr>
-            <td class="mono">${esc(r.rule)}</td>
-            <td class="mono">${esc(r.file)}:${esc(r.line)}</td>
-            <td>${esc(r.severity)}</td>
-            <td>${esc(r.message)}</td>
-          </tr>`).join("")}</tbody>
-        </table>`;
-      } else if (activeTab === "secrets") {
-        if (!p.secrets.length) {
-          body.innerHTML = `<div class="empty">Zero leaked secrets detected by Gitleaks in <strong>${esc(activePhase)}</strong>.</div>`;
-          return;
-        }
-        body.innerHTML = `<table>
-          <thead><tr><th>Rule</th><th>File</th><th>Redacted match</th></tr></thead>
-          <tbody>${p.secrets.map(s => `<tr>
-            <td class="mono">${esc(s.rule)}</td>
-            <td class="mono">${esc(s.file)}:${esc(s.line)}</td>
-            <td class="mono">${esc(s.match)}</td>
-          </tr>`).join("")}</tbody>
-        </table>`;
-      } else if (activeTab === "trivy") {
-        const fs = p.trivy_fs;
-        const img = p.trivy_img;
-        const fsTop = fs?.top || [];
-        const imgTop = img?.top || [];
-        const fsTake = Math.min(fsTop.length, Math.max(6, 12 - imgTop.length));
-        const imgTake = Math.min(imgTop.length, 12 - fsTake);
-        const top = [...fsTop.slice(0, fsTake), ...imgTop.slice(0, imgTake)];
-        const summary = `<p style="margin:0 0 12px" class="muted">
-          Dependencies (Trivy FS): <strong style="color:var(--ink)">${fs ? `${fs.crit_high} Crit/High (${fs.total} total)` : "n/a"}</strong>
-          &nbsp;|&nbsp;
-          Docker image (Trivy): <strong style="color:var(--ink)">${img ? `${img.crit_high} Crit/High (${img.total} total)` : "n/a"}</strong>
-        </p>`;
-        if (!top.length) {
-          body.innerHTML = summary + `<div class="empty">Zero Critical or High CVEs found.</div>`;
-          return;
-        }
-        body.innerHTML = summary + `<table>
-          <thead><tr><th>CVE</th><th>Severity</th><th>Package</th><th>Installed</th><th>Fixed</th></tr></thead>
-          <tbody>${top.map(v => `<tr>
-            <td class="mono">${esc(v.id)}</td>
-            <td>${esc(v.severity)}</td>
-            <td class="mono">${esc(v.pkg)}</td>
-            <td class="mono">${esc(v.installed)}</td>
-            <td class="mono">${esc(v.fixed)}</td>
-          </tr>`).join("")}</tbody>
-        </table>`;
-      } else {
-        const pos = p.posture || {};
-        const entries = [
-          ["Registry anonymous HTTP (/v2/_catalog)", pos.registry_anonymous_http],
-          ["Jenkins anonymous API HTTP (/api/json)", pos.jenkins_anonymous_api_http],
-          ["Jenkins dev-user Script Console (/scriptText)", pos.jenkins_dev_script_console_http],
-          ["Jenkins docker.sock mounted", pos.jenkins_docker_sock_mounted]
-        ];
-        body.innerHTML = `<table>
-          <thead><tr><th>Posture probe</th><th>Observed value</th></tr></thead>
-          <tbody>${entries.map(([k, v]) => `<tr>
-            <td>${esc(k)}</td>
-            <td class="mono">${v === undefined ? "—" : esc(v)}</td>
-          </tr>`).join("")}</tbody>
-        </table>`;
-      }
-    }
-
-    function renderRunbook() {
-      document.getElementById("runbook").innerHTML = RUNBOOK.map((item, i) => `
-        <div class="cmd-row">
-          <div>
-            <div class="cmd-label">${esc(item.label)}</div>
-            <div class="cmd-code">${esc(item.cmd)}</div>
+      list.innerHTML = data.events.map((ev, idx) => {
+        const owaspTags = (ev.owasp || []).map(o => `<span class="tag-inline">${esc(o)}</span>`).join("");
+        const attckTags = (ev.mitre_attack || []).map(m => `<span class="tag-inline">${esc(m.id)} ${esc(m.tactic)}</span>`).join("");
+        const headersText = Object.entries(ev.response?.headers || {}).map(([k, v]) => `${k}: ${v}`).join("\n") || "(aucun en-tête capturé)";
+        const phaseFr = ev.phase === "before" ? "avant" : ev.phase === "after" ? "après" : ev.phase;
+        return `<div class="event-row" data-ev-idx="${idx}">
+          <button type="button" class="event-summary" aria-expanded="false">
+            <div style="display:flex;flex-direction:column;gap:4px;align-items:flex-start;">
+              <span class="mono muted">${esc(ev.scenario_id)} / ${esc(phaseFr)}</span>
+              ${verdictLabel(ev.verdict)}
+            </div>
+            <div>
+              <div style="font-weight:600;">${esc(ev.title)}</div>
+              <div class="muted" style="font-size:13px;">${esc(ev.detail)}</div>
+              <div class="event-tags">${owaspTags}${attckTags}</div>
+            </div>
+            <div style="text-align:right;">
+              <div class="mono muted">${ev.response?.http_status ? `HTTP ${ev.response.http_status}` : esc(ev.request?.method || "")}</div>
+              <div class="mono muted" style="font-size:11px;">${esc(ev.timestamp || "")}</div>
+            </div>
+          </button>
+          <div class="event-body">
+            <div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px;align-items:center;margin-bottom:8px;">
+              <div><strong>Cible :</strong> <span class="mono">${esc(ev.target || "n/d")}</span></div>
+              <button type="button" class="btn-primary open-pb-btn" data-pb="${esc(ev.scenario_id)}">Ouvrir le Playbook &amp; Diff</button>
+            </div>
+            <div style="margin-bottom:6px;"><strong>Rayon d'impact :</strong> ${esc(ev.blast_radius || "—")}</div>
+            <div style="margin-bottom:10px;"><strong>Contrôle défensif :</strong> ${esc(ev.defensive_control || "—")}</div>
+            <div class="transcript-grid">
+              <div class="code-box">
+                <h4>Requête / Commande (anonymisée)</h4>
+                <pre>${esc(ev.request?.command || "")}${ev.request?.payload ? `\n\nCharge utile : ${esc(ev.request.payload)}` : ""}</pre>
+              </div>
+              <div class="code-box">
+                <h4>Réponse HTTP brute (${ev.response?.http_status || 0})</h4>
+                <pre>${esc(headersText)}\n\n${esc(ev.response?.body_snippet || "")}</pre>
+              </div>
+              <div class="code-box">
+                <h4>Journaux conteneur corrélés (${esc(ev.container_logs?.container || "n/d")})</h4>
+                <pre>${esc(ev.container_logs?.excerpt || "(aucun journal)")}</pre>
+              </div>
+            </div>
           </div>
-          <button type="button" data-copy="${i}">Copy</button>
-        </div>
-      `).join("");
+        </div>`;
+      }).join("");
 
-      document.querySelectorAll("[data-copy]").forEach(btn => {
-        btn.addEventListener("click", async () => {
-          const cmd = RUNBOOK[Number(btn.dataset.copy)].cmd;
-          try {
-            await navigator.clipboard.writeText(cmd);
-            btn.textContent = "Copied";
-            setTimeout(() => { btn.textContent = "Copy"; }, 1200);
-          } catch {
-            btn.textContent = "Select text";
-          }
+      list.querySelectorAll(".event-summary").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const row = btn.closest(".event-row");
+          const open = row.classList.toggle("expanded");
+          btn.setAttribute("aria-expanded", String(open));
+        });
+      });
+      list.querySelectorAll(".open-pb-btn").forEach(btn => {
+        btn.addEventListener("click", e => {
+          e.stopPropagation();
+          openPlaybook(btn.dataset.pb);
         });
       });
     }
 
-    async function loadState() {
+    async function loadFindings() {
+      const scanner = document.getElementById("fScanner").value;
+      const fixable = document.getElementById("fFixable").value;
+      const q = document.getElementById("fSearch").value;
+      const qs = new URLSearchParams({
+        phase: findingsPhase,
+        scanner,
+        fixable,
+        severity: Array.from(selectedSevs).join(","),
+        q
+      });
+      const res = await fetch(`/api/findings?${qs}`, { cache: "no-store" });
+      const data = await res.json();
+      currentFindings = data.items || [];
+      findingsPage = 1;
+      document.getElementById("findingsCountLabel").textContent =
+        `Affichage de ${data.filtered} sur ${data.total} résultats (${data.summary.fixable} corrigeables, ${data.summary.unfixable} sans correctif — 0 tronqué)`;
+      renderFindingsPage();
+    }
+
+    function renderFindingsPage() {
+      const tbody = document.getElementById("findingsBody");
+      const pager = document.getElementById("findingsPager");
+      if (!currentFindings.length) {
+        tbody.innerHTML = `<tr><td colspan="8"><div class="empty">Aucune vulnérabilité ne correspond aux filtres sélectionnés.</div></td></tr>`;
+        pager.innerHTML = "";
+        return;
+      }
+
+      const totalPages = pageSize === 0 ? 1 : Math.max(1, Math.ceil(currentFindings.length / pageSize));
+      const start = pageSize === 0 ? 0 : (findingsPage - 1) * pageSize;
+      const slice = pageSize === 0 ? currentFindings : currentFindings.slice(start, start + pageSize);
+
+      tbody.innerHTML = slice.map(f => `<tr class="clickable" data-pb="${esc(f.playbook_id)}">
+        <td class="mono">${esc(f.id)}</td>
+        <td class="mono muted">${esc(f.scanner)}</td>
+        <td>${sevLabel(f.severity)}</td>
+        <td class="mono">${esc(f.pkg || f.location)}</td>
+        <td class="mono muted">${esc(f.installed)}</td>
+        <td class="mono">${esc(f.fixed)}</td>
+        <td>${f.fixable ? '<span class="status-text status-safe">Corrigeable</span>' : '<span class="status-text status-muted">Sans correctif</span>'}</td>
+        <td>${esc(f.message)}</td>
+      </tr>`).join("");
+
+      tbody.querySelectorAll("tr[data-pb]").forEach(tr => {
+        tr.addEventListener("click", () => openPlaybook(tr.dataset.pb));
+      });
+
+      const showingEnd = start + slice.length;
+      pager.innerHTML = `
+        <span class="muted mono">Lignes ${start + 1}–${showingEnd} sur ${currentFindings.length}</span>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <button type="button" id="prevPage" ${findingsPage <= 1 || pageSize === 0 ? "disabled" : ""}>Précédent</button>
+          <span class="mono">Page ${findingsPage} / ${totalPages}</span>
+          <button type="button" id="nextPage" ${findingsPage >= totalPages || pageSize === 0 ? "disabled" : ""}>Suivant</button>
+          <button type="button" id="toggleAllRows">${pageSize === 0 ? "Paginer (50)" : `Tout afficher (${currentFindings.length})`}</button>
+        </div>
+      `;
+      document.getElementById("prevPage").addEventListener("click", () => { if (findingsPage > 1) { findingsPage--; renderFindingsPage(); } });
+      document.getElementById("nextPage").addEventListener("click", () => { if (findingsPage < totalPages) { findingsPage++; renderFindingsPage(); } });
+      document.getElementById("toggleAllRows").addEventListener("click", () => {
+        pageSize = pageSize === 0 ? 50 : 0;
+        findingsPage = 1;
+        renderFindingsPage();
+      });
+    }
+
+    function renderDiffsView() {
+      const keys = Object.keys(diffs);
+      if (!keys.length) return;
+      if (!diffs[activeDiffKey]) activeDiffKey = keys[0];
+      document.getElementById("diffTabs").innerHTML = keys.map(k => `
+        <button type="button" class="chip ${k === activeDiffKey ? "active" : ""}" data-dkey="${esc(k)}">${esc(diffs[k].after_file)}</button>
+      `).join("");
+      document.querySelectorAll("[data-dkey]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          activeDiffKey = btn.dataset.dkey;
+          renderDiffsView();
+        });
+      });
+      const d = diffs[activeDiffKey];
+      document.getElementById("diffMeta").textContent = `${d.title} (${d.before_file} → ${d.after_file})`;
+      document.getElementById("diffViewer").innerHTML = renderDiffHtml(d.diff);
+    }
+
+    function openPlaybook(id) {
+      const pb = playbooks[id] || playbooks["CICD-01"];
+      if (!pb) return;
+      document.getElementById("drawerTitle").textContent = `${pb.id} : ${pb.title}`;
+      const tags = [
+        ...(pb.owasp || []).map(o => `<span class="tag-inline">${esc(o)}</span>`),
+        ...(pb.mitre_attack || []).map(m => `<span class="tag-inline">${esc(m)}</span>`),
+        `<span class="tag-inline">${esc(pb.kill_chain_stage)}</span>`
+      ];
+      document.getElementById("drawerTags").innerHTML = tags.join("");
+
+      const diffObj = diffs[pb.diff_key];
+      document.getElementById("drawerContent").innerHTML = `
+        <div class="drawer-section">
+          <h4>Pourquoi c'est critique (Rayon d'impact)</h4>
+          <p style="margin:0;">${esc(pb.why_it_matters)}</p>
+        </div>
+        <div class="drawer-section">
+          <h4>Signature de journalisation concrète</h4>
+          <div class="code-box"><pre>${esc(pb.log_signature)}</pre></div>
+        </div>
+        <div class="drawer-section">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+            <h4 style="margin:0;">Comment détecter (Règle ${esc(pb.detection_rule_type)})</h4>
+            <button type="button" id="copyRuleBtn">Copier la règle</button>
+          </div>
+          <div class="code-box"><pre>${esc(pb.detection_rule)}</pre></div>
+        </div>
+        <div class="drawer-section">
+          <h4>Correctif exact dans le dépôt${diffObj ? ` (${esc(diffObj.before_file)} → ${esc(diffObj.after_file)})` : ""}</h4>
+          <div class="diff-pre">${renderDiffHtml(diffObj?.diff || "")}</div>
+        </div>
+      `;
+
+      document.getElementById("copyRuleBtn").addEventListener("click", async () => {
+        try {
+          await navigator.clipboard.writeText(pb.detection_rule);
+          document.getElementById("copyRuleBtn").textContent = "Copié";
+          setTimeout(() => { document.getElementById("copyRuleBtn").textContent = "Copier la règle"; }, 1200);
+        } catch {}
+      });
+
+      document.getElementById("drawerBackdrop").classList.add("open");
+      const drawerEl = document.getElementById("playbookDrawer");
+      drawerEl.classList.add("open");
+      drawerEl.setAttribute("aria-hidden", "false");
+    }
+
+    function closePlaybook() {
+      document.getElementById("drawerBackdrop").classList.remove("open");
+      const drawerEl = document.getElementById("playbookDrawer");
+      drawerEl.classList.remove("open");
+      drawerEl.setAttribute("aria-hidden", "true");
+    }
+
+    function activateView(viewName) {
+      const target = document.querySelector(`.nav-tab[data-view="${viewName}"]`);
+      if (!target) return;
+      document.querySelectorAll(".nav-tab").forEach(t => { t.classList.remove("active"); t.setAttribute("aria-selected", "false"); });
+      document.querySelectorAll(".view-panel").forEach(p => p.classList.remove("active"));
+      target.classList.add("active");
+      target.setAttribute("aria-selected", "true");
+      const panel = document.getElementById(`view-${viewName}`);
+      if (panel) panel.classList.add("active");
+    }
+
+    document.getElementById("closeDrawerBtn").addEventListener("click", closePlaybook);
+    document.getElementById("drawerBackdrop").addEventListener("click", closePlaybook);
+    document.addEventListener("keydown", e => {
+      if (e.key === "Escape") { closePlaybook(); return; }
+      const tag = (e.target && e.target.tagName) || "";
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+        const tabs = Array.from(document.querySelectorAll(".nav-tab"));
+        const idx = tabs.findIndex(t => t.classList.contains("active"));
+        if (idx === -1 || !tabs.length) return;
+        e.preventDefault();
+        closePlaybook();
+        const nextIdx = e.key === "ArrowRight" ? (idx + 1) % tabs.length : (idx - 1 + tabs.length) % tabs.length;
+        activateView(tabs[nextIdx].dataset.view);
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      }
+    });
+
+    document.querySelectorAll(".nav-tab").forEach(tab => {
+      tab.addEventListener("click", () => activateView(tab.dataset.view));
+    });
+
+    // Hook for automated MCP demo presenter (scripts/mcp_demo_presenter.py)
+    window.__demoGo = async function(step) {
+      if (!step) return "no-step";
+      if (step.theme) {
+        applyTheme(step.theme);
+        localStorage.setItem("lab-theme", step.theme);
+      }
+      if (step.closeDrawer) closePlaybook();
+      if (step.view) activateView(step.view);
+      if (step.view === "attacks" && step.expandAttackId) {
+        await loadAttacks();
+        const card = Array.from(document.querySelectorAll("#attackList .event")).find(el =>
+          el.textContent.includes(step.expandAttackId)
+        );
+        if (card) {
+          card.classList.add("open");
+          card.scrollIntoView({ behavior: "smooth", block: "center" });
+        }
+      }
+      if (step.view === "findings") {
+        if (step.findingsPhase) {
+          findingsPhase = step.findingsPhase;
+          document.querySelectorAll("[data-fphase]").forEach(b =>
+            b.classList.toggle("active", b.dataset.fphase === findingsPhase)
+          );
+        }
+        if (step.fixable !== undefined) {
+          document.getElementById("fFixable").value = step.fixable;
+        }
+        await loadFindings();
+      }
+      if (step.view === "diffs" && step.diffKey && diffs[step.diffKey]) {
+        activeDiffKey = step.diffKey;
+        renderDiffsView();
+      }
+      if (step.playbookId) {
+        openPlaybook(step.playbookId);
+      }
+      if (step.scrollToSelector) {
+        const targetEl = document.querySelector(step.scrollToSelector);
+        if (targetEl) targetEl.scrollIntoView({ behavior: "smooth", block: "center" });
+      } else if (step.scrollTop) {
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      }
+      return `ok:${step.view || ""}:${step.playbookId || ""}`;
+    };
+
+    ["atkPhase", "atkVerdict", "atkCategory", "atkTactic"].forEach(id => {
+      document.getElementById(id).addEventListener("change", loadAttacks);
+    });
+
+    document.querySelectorAll("[data-fphase]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("[data-fphase]").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        findingsPhase = btn.dataset.fphase;
+        loadFindings();
+      });
+    });
+    document.getElementById("fScanner").addEventListener("change", loadFindings);
+    document.getElementById("fFixable").addEventListener("change", loadFindings);
+    let searchTimer = null;
+    document.getElementById("fSearch").addEventListener("input", () => {
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(loadFindings, 180);
+    });
+    document.querySelectorAll("#sevChips .chip").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const s = btn.dataset.sev;
+        if (selectedSevs.has(s)) { selectedSevs.delete(s); btn.classList.remove("active"); }
+        else { selectedSevs.add(s); btn.classList.add("active"); }
+        loadFindings();
+      });
+    });
+
+    async function loadAll() {
       const btn = document.getElementById("refreshBtn");
-      btn.textContent = "Refreshing...";
+      btn.textContent = "Actualisation...";
       try {
-        const res = await fetch("/api/state", { cache: "no-store" });
-        state = await res.json();
-        renderServices(state.services);
-        renderMetrics(state.before, state.after);
-        renderScenarios(state.before, state.after);
-        renderExplorer();
-        document.getElementById("lastUpdated").textContent = "Updated " + new Date().toLocaleTimeString();
+        const [stRes, pbRes, dfRes] = await Promise.all([
+          fetch("/api/state", { cache: "no-store" }),
+          fetch("/api/playbooks", { cache: "no-store" }),
+          fetch("/api/diffs", { cache: "no-store" })
+        ]);
+        appState = await stRes.json();
+        playbooks = await pbRes.json();
+        diffs = await dfRes.json();
+
+        renderServices(appState.services);
+        renderKillChain(appState.before, appState.after);
+        renderDelta(appState.before, appState.after);
+        renderBenchmark(appState.benchmark);
+        renderDiffsView();
+        await Promise.all([loadAttacks(), loadFindings()]);
+        document.getElementById("lastUpdated").textContent = "Mis à jour à " + new Date().toLocaleTimeString("fr-FR");
       } catch (err) {
-        document.getElementById("explorerBody").innerHTML =
-          `<div class="empty">Could not load /api/state. Ensure <span class="mono">make dashboard</span> is running.</div>`;
+        console.error(err);
       } finally {
-        btn.textContent = "Refresh evidence";
+        btn.textContent = "Actualiser les preuves";
       }
     }
 
-    document.getElementById("refreshBtn").addEventListener("click", loadState);
-
-    document.querySelectorAll("[data-phase]").forEach(btn => {
-      btn.addEventListener("click", () => {
-        document.querySelectorAll("[data-phase]").forEach(b => b.classList.remove("active"));
-        btn.classList.add("active");
-        activePhase = btn.dataset.phase;
-        renderExplorer();
-      });
-    });
-
-    document.querySelectorAll("[data-tab]").forEach(btn => {
-      btn.addEventListener("click", () => {
-        document.querySelectorAll("[data-tab]").forEach(b => b.classList.remove("active"));
-        btn.classList.add("active");
-        activeTab = btn.dataset.tab;
-        renderExplorer();
-      });
-    });
-
-    renderRunbook();
-    loadState();
+    document.getElementById("refreshBtn").addEventListener("click", loadAll);
+    loadAll();
   </script>
 </body>
 </html>

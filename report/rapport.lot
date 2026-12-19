@@ -6,6 +6,7 @@
 \contentsline {table}{\numberline {2.3}{\ignorespaces Rôles et responsabilités des acteurs du laboratoire}}{14}{table.caption.12}%
 \contentsline {table}{\numberline {2.4}{\ignorespaces Inventaire des services, images et ports du laboratoire}}{21}{table.caption.19}%
 \contentsline {table}{\numberline {2.5}{\ignorespaces Structure de la table SQLite \texttt {products} de l'application \texttt {flask-shop}}}{21}{table.caption.20}%
-\contentsline {table}{\numberline {3.1}{\ignorespaces Résultats de la suite de tests unitaires automatisés (\texttt {tests/test\_lab.py})}}{33}{table.caption.35}%
-\contentsline {table}{\numberline {3.2}{\ignorespaces Validation des quatre scénarios d'exploitation après durcissement}}{34}{table.caption.37}%
-\contentsline {table}{\numberline {3.3}{\ignorespaces Comparaison des résultats d'audit avant et après durcissement DevSecOps}}{35}{table.caption.39}%
+\contentsline {table}{\numberline {3.1}{\ignorespaces Résultats de la suite de treize tests unitaires automatisés (\texttt {tests/test\_lab.py})}}{35}{table.caption.34}%
+\contentsline {table}{\numberline {3.2}{\ignorespaces Benchmark Trivy des images de base candidates pour le Dockerfile durci}}{35}{table.caption.36}%
+\contentsline {table}{\numberline {3.3}{\ignorespaces Validation des sept scénarios d'exploitation CI/CD et applicatifs après durcissement}}{36}{table.caption.38}%
+\contentsline {table}{\numberline {3.4}{\ignorespaces Comparaison des résultats d'audit avant et après durcissement DevSecOps}}{37}{table.caption.40}%
