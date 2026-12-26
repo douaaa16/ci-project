@@ -56,8 +56,7 @@ test:
 	$(PYTHON) -B -m unittest discover -s tests -v
 
 pdf:
-	cd report && pdflatex -interaction=nonstopmode rapport.tex && pdflatex -interaction=nonstopmode rapport.tex
-	cd slides && pdflatex -interaction=nonstopmode presentation.tex && pdflatex -interaction=nonstopmode presentation.tex
+	cd report && TEXMFVAR=/tmp/texmf-var pdflatex -interaction=nonstopmode rapport.tex && TEXMFVAR=/tmp/texmf-var pdflatex -interaction=nonstopmode rapport.tex
 
 clean:
 	docker compose --profile vulnerable --profile hardened down -v --remove-orphans

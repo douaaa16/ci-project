@@ -21,7 +21,7 @@ Target application: **`flask-shop`** (Python/Flask + SQLite). `app/vulnerable/` 
 
 - Docker & Docker Compose v2
 - `make`, `curl`, `git`, `python3`
-- *(Optional)* `pdflatex` (`texlive-latexrecommended`, `texlive-fontsrecommended`, `texlive-pictures`) to rebuild the LaTeX report and slides
+- *(Optional)* `pdflatex` (`texlive-latexrecommended`, `texlive-fontsrecommended`, `texlive-pictures`) to rebuild the LaTeX report
 
 ## Quickstart
 
@@ -71,7 +71,7 @@ make clean
 ```bash
 make dashboard   # Launch local results dashboard at http://localhost:8090
 make test        # Run unit tests (hardened Flask app & report comparison logic)
-make pdf         # Compile report/rapport.pdf and slides/presentation.pdf
+make pdf         # Compile report/rapport.pdf
 ```
 
 ## Project Layout
@@ -81,8 +81,7 @@ make pdf         # Compile report/rapport.pdf and slides/presentation.pdf
 - `scripts/` — Lab bootstrap (`bootstrap.sh`), containerized scanners (`audit.sh`), posture checks (`checks/run_checks.sh`), and report generator (`compare.py`).
 - `dashboard/` — Local zero-dependency web dashboard (`server.py`, `index.html`).
 - `tests/` — Unit tests (`test_lab.py`).
-- `report/` & `slides/` — French academic LaTeX report (`rapport.pdf`) and Beamer presentation (`presentation.pdf`).
-- `docs/` — Technical documentation (`architecture.md`, `preuves.md`, `video_storyboard.md`).
+- `report/` — French academic LaTeX report (`rapport.pdf`).
 
 ## Notes
 
