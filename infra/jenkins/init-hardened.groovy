@@ -47,8 +47,11 @@ def rbacStrategy = new AuthorizationStrategy() {
 }
 
 Thread.start {
-    while (instance.getInitLevel() != hudson.init.InitMilestone.COMPLETED) {
-        sleep(100)
+    // Wait until Jenkins.<init>() (including its final save()) has fully returned
+    // and WebAppMain has replaced HudsonIsLoading with the Jenkins instance.
+    while (instance.getInitLevel() != hudson.init.InitMilestone.COMPLETED
+            || !(instance.servletContext?.getAttribute("app") instanceof Jenkins)) {
+        sleep(200)
     }
     instance.setAuthorizationStrategy(rbacStrategy)
 }
