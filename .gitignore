@@ -14,4 +14,6 @@ evidence/
 __pycache__/
 *.pyc
 .venv/
+.scan-tmp.*
 infra/registry/auth/htpasswd
+WINDOWS.md

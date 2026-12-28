@@ -22,6 +22,7 @@ Target application: **`flask-shop`** (Python/Flask + SQLite). `app/vulnerable/` 
 - Docker & Docker Compose v2
 - `make`, `curl`, `git`, `python3`
 - *(Optional)* `pdflatex` (`texlive-latexrecommended`, `texlive-fontsrecommended`, `texlive-pictures`) to rebuild the LaTeX report
+- **Windows users**: See [WINDOWS.md](WINDOWS.md) for a step-by-step setup guide using `winget`, Docker Desktop, and Git Bash.
 
 ## Quickstart
 

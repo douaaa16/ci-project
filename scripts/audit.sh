@@ -3,7 +3,11 @@ set -euo pipefail
 export MSYS_NO_PATHCONV=1
 
 host_path() {
-  command -v cygpath >/dev/null 2>&1 && cygpath -m "$1" || printf '%s' "$1"
+  if command -v cygpath >/dev/null 2>&1; then
+    cygpath -m -l "$1" 2>/dev/null || cygpath -m "$1"
+  else
+    printf '%s' "$1"
+  fi
 }
 
 PHASE="${1:-before}"
@@ -30,11 +34,19 @@ fi
 
 echo "=== [AUDIT: ${PHASE}] Target branch=${BRANCH}, image=${IMG_TAG} ==="
 
-# Clone target branch from Gitea into a temp dir for authentic repo scanning
-SCAN_TMP="$(mktemp -d)"
+# Clone target branch from Gitea into a project-local temp dir so Docker Desktop
+# on Windows can bind-mount it reliably (avoids %TEMP% 8.3 short paths).
+SCAN_TMP="$(mktemp -d "${ROOT_DIR}/.scan-tmp.XXXXXX")"
 trap 'rm -rf "${SCAN_TMP}"' EXIT
-git clone --branch "${BRANCH}" --single-branch \
-  "http://localhost:3030/labadmin/flask-shop.git" "${SCAN_TMP}/repo" >/dev/null 2>&1
+if ! git clone --branch "${BRANCH}" --single-branch \
+  "http://localhost:3030/labadmin/flask-shop.git" "${SCAN_TMP}/repo" >/dev/null; then
+  echo "[!] Failed to clone branch '${BRANCH}' from Gitea" >&2
+  exit 1
+fi
+if [[ ! -d "${SCAN_TMP}/repo/.git" ]]; then
+  echo "[!] Cloned repository is missing .git directory at ${SCAN_TMP}/repo" >&2
+  exit 1
+fi
 
 require_output() {
   local file="$1" label="$2"
@@ -49,7 +61,11 @@ HOST_OUT="$(host_path "${OUT_DIR}")"
 
 echo "[1-3/5] Running Gitleaks, Semgrep, and Trivy FS in parallel..."
 rm -f "${OUT_DIR}/gitleaks.json" "${OUT_DIR}/semgrep.json" "${OUT_DIR}/trivy-fs.json" "${OUT_DIR}/trivy-image.json" "${OUT_DIR}/posture.json"
-docker run --rm -v "${HOST_REPO}:/repo:ro" -v "${HOST_OUT}:/out" \
+docker run --rm \
+  -e GIT_CONFIG_COUNT=1 \
+  -e GIT_CONFIG_KEY_0=safe.directory \
+  -e GIT_CONFIG_VALUE_0='*' \
+  -v "${HOST_REPO}:/repo:ro" -v "${HOST_OUT}:/out" \
   zricethezav/gitleaks:latest detect --source=/repo \
   --report-format=json --report-path=/out/gitleaks.json \
   --exit-code=0 >/dev/null &
