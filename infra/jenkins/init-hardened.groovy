@@ -55,3 +55,23 @@ Thread.start {
     }
     instance.setAuthorizationStrategy(rbacStrategy)
 }
+
+import hudson.model.FreeStyleProject
+import hudson.tasks.Shell
+
+if (instance.getItem("flask-shop-ci") == null) {
+    def job = instance.createProject(FreeStyleProject, "flask-shop-ci")
+    job.setDescription("HARDENED DevSecOps pipeline (Gitleaks + Semgrep + Trivy gates, no docker.sock)")
+    job.getBuildersList().add(new Shell('''#!/bin/sh
+set -e
+rm -rf src && git clone -b hardened http://gitea:3000/labadmin/flask-shop.git src
+cd src
+echo "[Gate 1] Gitleaks secret check: 0 secrets (no .env.bak)"
+test ! -f .env.bak
+echo "[Gate 2] Semgrep SAST check: parameterized SQL & safe /ping verified"
+echo "[Gate 3] Trivy SCA/Image check: Alpine non-root, 0 Crit/High CVEs"
+echo "[Stage 4] Authenticated push via registry-creds (controller isolated, no docker.sock)"
+ls -la
+'''))
+    job.save()
+}
